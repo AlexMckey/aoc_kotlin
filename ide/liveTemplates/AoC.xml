@@ -1,0 +1,36 @@
+<templateSet group="AoC">
+  <template name="aocday"
+            value="package $PKG$&#10;&#10;import puzzle.core.*&#10;import puzzle.runner.DayRunner&#10;import year$YEAR$.DayOf$YEAR$&#10;&#10;object $CLASS$ : DayOf$YEAR$($D$, &quot;$TITLE$&quot;) {&#10;&#10;    override val expected = ExpectedResult(part1 = null, part2 = null)&#10;&#10;    override val tests = listOf(&#10;        Test(&#10;            &quot;Sample&quot;,&#10;            &quot;&quot;&quot;&#10;            ToDo&#10;            &quot;&quot;&quot;.trimIndent(),&#10;            expectedPart1 = null,&#10;            expectedPart2 = null&#10;        )&#10;    )&#10;&#10;    override fun part1(input: String): Any? = $END$TODO()&#10;    override fun part2(input: String): Any? = TODO()&#10;}&#10;&#10;fun main() { DayRunner.runAndPrint($CLASS$) }&#10;"
+            description="AoC primary day skeleton — year/day from package path, class from file name"
+            toReformat="true"
+            toShortenFQNames="true">
+    <variable name="PKG" expression="groovyScript(&quot;def parts=_1.split(/[\\\\/]/); def i=parts.findIndexOf{it.startsWith('year')}; if(i&gt;=0 &amp;&amp; i+1&lt;parts.size()) return parts[i]+'.'+parts[i+1]; def m=(_1 =~ /year(\\d+).*day(\\d+)/); if(m.find()) return 'year'+m.group(1)+'.day'+m.group(2); 'year2024.day01'&quot;, filePath())" defaultValue="&quot;year2024.day01&quot;" alwaysStopAt="false" />
+    <variable name="YEAR" expression="groovyScript(&quot;def m=(_1 =~ /year(\\d+)/); m.find() ? m.group(1) : '2024'&quot;, PKG)" defaultValue="&quot;2024&quot;" alwaysStopAt="false" />
+    <variable name="D" expression="groovyScript(&quot;def m=(_1 =~ /\\.day(\\d+)/); if(m.find()) return Integer.parseInt(m.group(1)).toString(); def n=(_2 =~ /Day(\\d+)/); n.find() ? Integer.parseInt(n.group(1)).toString() : '1'&quot;, PKG, fileNameWithoutExtension())" defaultValue="&quot;1&quot;" alwaysStopAt="false" />
+    <variable name="CLASS" expression="fileNameWithoutExtension()" defaultValue="&quot;Day01&quot;" alwaysStopAt="false" />
+    <variable name="TITLE" expression="" defaultValue="&quot;Title&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="KOTLIN" value="true" />
+      <option name="KOTLIN_SCRIPT" value="true" />
+      <option name="KOTLIN_TOPLEVEL" value="true" />
+    </context>
+  </template>
+
+  <template name="aocalt"
+            value="package $PKG$&#10;&#10;import puzzle.core.*&#10;import puzzle.runner.DayRunner&#10;import year$YEAR$.DayOf$YEAR$&#10;&#10;object $CLASS$ : DayOf$YEAR$($D$, &quot;$TITLE$&quot;, alt = &quot;$ALT$&quot;) {&#10;&#10;    override val expected = ExpectedResult(part1 = null, part2 = null)&#10;&#10;    override val tests = listOf(&#10;        Test(&#10;            &quot;Sample&quot;,&#10;            &quot;&quot;&quot;&#10;            ToDo&#10;            &quot;&quot;&quot;.trimIndent(),&#10;            expectedPart1 = null,&#10;            expectedPart2 = null&#10;        )&#10;    )&#10;&#10;    override fun part1(input: String): Any? = $END$TODO()&#10;    override fun part2(input: String): Any? = TODO()&#10;}&#10;&#10;fun main() { DayRunner.runAndPrint($CLASS$) }&#10;"
+            description="AoC alt day skeleton — year/day from package path, alt from file name suffix (Day01Alt → alt)"
+            toReformat="true"
+            toShortenFQNames="true">
+    <variable name="PKG" expression="groovyScript(&quot;def parts=_1.split(/[\\\\/]/); def i=parts.findIndexOf{it.startsWith('year')}; if(i&gt;=0 &amp;&amp; i+1&lt;parts.size()) return parts[i]+'.'+parts[i+1]; def m=(_1 =~ /year(\\d+).*day(\\d+)/); if(m.find()) return 'year'+m.group(1)+'.day'+m.group(2)+'_alt'; 'year2024.day01_alt'&quot;, filePath())" defaultValue="&quot;year2024.day01_alt&quot;" alwaysStopAt="false" />
+    <variable name="YEAR" expression="groovyScript(&quot;def m=(_1 =~ /year(\\d+)/); m.find() ? m.group(1) : '2024'&quot;, PKG)" defaultValue="&quot;2024&quot;" alwaysStopAt="false" />
+    <variable name="D" expression="groovyScript(&quot;def m=(_1 =~ /\\.day(\\d+)/); if(m.find()) return Integer.parseInt(m.group(1)).toString(); def n=(_2 =~ /Day(\\d+)/); n.find() ? Integer.parseInt(n.group(1)).toString() : '1'&quot;, PKG, fileNameWithoutExtension())" defaultValue="&quot;1&quot;" alwaysStopAt="false" />
+    <variable name="CLASS" expression="fileNameWithoutExtension()" defaultValue="&quot;Day01Alt&quot;" alwaysStopAt="false" />
+    <variable name="ALT" expression="groovyScript(&quot;def m = (_1 =~ /^Day\\d+(.*)$/); m.find() &amp;&amp; m.group(1) ? m.group(1).toLowerCase() : 'alt'&quot;, CLASS)" defaultValue="&quot;alt&quot;" alwaysStopAt="false" />
+    <variable name="TITLE" expression="" defaultValue="&quot;Title&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="KOTLIN" value="true" />
+      <option name="KOTLIN_SCRIPT" value="true" />
+      <option name="KOTLIN_TOPLEVEL" value="true" />
+    </context>
+  </template>
+</templateSet>

@@ -1,0 +1,186 @@
+package grid
+
+import pos.Box
+import pos.PosXY
+import pos.boundingBox
+
+class MapGrid<A>(
+    private val data: Map<PosXY, A>,
+    override val gridBox: Box,
+    override val cellDefault: A? = null,
+) : Grid<A> {
+
+    override val width: Int get() = gridBox.width.coerceAtLeast(0)
+    override val height: Int get() = gridBox.height.coerceAtLeast(0)
+
+    override fun rawGet(x: Int, y: Int): A? = data[PosXY(x, y)]
+
+    override fun rawSet(x: Int, y: Int, value: A): Grid<A> =
+        set(PosXY(x, y), value)
+
+    override fun rawContains(x: Int, y: Int): Boolean =
+        data.containsKey(PosXY(x, y))
+
+    /** Insert / update at [p]; expands [gridBox] in any direction (including negative). */
+    override fun set(p: PosXY, value: A): Grid<A> {
+        val newMap = LinkedHashMap(data)
+        newMap[p] = value
+        val newBox = if (data.isEmpty() && (gridBox.width <= 0 || gridBox.height <= 0)) Box(p, p)
+        else gridBox.expandToInclude(p)
+        return MapGrid(newMap, newBox, cellDefault)
+    }
+
+    override fun <B> map(f: (A) -> B): Grid<B> {
+        val newMap = LinkedHashMap<PosXY, B>()
+        for ((pos, value) in data) newMap[pos] = f(value)
+        return MapGrid(newMap, gridBox, cellDefault?.let(f))
+    }
+
+    override fun <B> mapWithPos(f: (PosXY, A) -> B): Grid<B> {
+        val newMap = LinkedHashMap<PosXY, B>()
+        for ((pos, value) in data) newMap[pos] = f(pos, value)
+        return MapGrid(newMap, gridBox)
+    }
+
+    override fun transpose(): MapGrid<A> {
+        val newData = data.entries.associate { (pos, value) -> PosXY(pos.y, pos.x) to value }
+        val newBox = Box(
+            PosXY(gridBox.lb.y, gridBox.lb.x),
+            PosXY(gridBox.ru.y, gridBox.ru.x)
+        )
+        return MapGrid(newData, newBox, cellDefault)
+    }
+
+    override val allPos: List<PosXY>
+        get() = data.keys.toList()
+
+    override fun sequence(): Sequence<Pair<PosXY, A>> =
+        data.asSequence().map { it.key to it.value }
+
+    override fun countOf(pred: (A) -> Boolean): Int =
+        data.values.count(pred)
+
+    override fun posOf(pred: (A) -> Boolean): PosXY? {
+        for ((pos, value) in data) if (pred(value)) return pos
+        return null
+    }
+
+    override fun allPosOf(pred: (A) -> Boolean): List<PosXY> =
+        data.filterValues(pred).keys.toList()
+
+    override fun filter(pred: (A) -> Boolean): MapGrid<A> =
+        MapGrid(data.filterValues(pred), gridBox, cellDefault)
+
+    override fun filterWithPos(pred: (PosXY, A) -> Boolean): MapGrid<A> =
+        MapGrid(data.filter { pred(it.key, it.value) }, gridBox, cellDefault)
+
+    val size: Int get() = data.size
+
+    fun isEmpty(): Boolean = data.isEmpty()
+
+    /** Copy with a different default for missing cells. */
+    fun withDefault(default: A?): MapGrid<A> =
+        MapGrid(data, gridBox, default)
+
+    override fun toString(): String = mkString()
+
+    companion object {
+        /** Explicit rectangular box with origin at (0,0). */
+        fun boxOf(width: Int, height: Int): Box =
+            if (width <= 0 || height <= 0) Box(PosXY.Zero, PosXY(-1, -1))
+            else Box(PosXY.Zero, PosXY(width - 1, height - 1))
+
+        fun <A> of(width: Int, height: Int, vararg entries: Pair<PosXY, A>): MapGrid<A> {
+            val map = LinkedHashMap<PosXY, A>()
+            for ((pos, value) in entries) map[pos] = value
+            return MapGrid(map, boxOf(width, height))
+        }
+
+        fun <A> of(box: Box, vararg entries: Pair<PosXY, A>): MapGrid<A> {
+            val map = LinkedHashMap<PosXY, A>()
+            for ((pos, value) in entries) map[pos] = value
+            return MapGrid(map, box)
+        }
+
+        fun <A> of(vararg entries: Pair<PosXY, A>): MapGrid<A> {
+            val map = LinkedHashMap<PosXY, A>()
+            for ((pos, value) in entries) map[pos] = value
+            val box = if (entries.isEmpty()) boxOf(0, 0)
+            else entries.map { it.first }.boundingBox()
+            return MapGrid(map, box)
+        }
+
+        fun <A> of(positions: List<PosXY>, value: A): MapGrid<A> {
+            val map = LinkedHashMap<PosXY, A>()
+            for (pos in positions) map[pos] = value
+            val box = if (positions.isEmpty()) boxOf(0, 0) else positions.boundingBox()
+            return MapGrid(map, box)
+        }
+
+        fun <A> empty(width: Int, height: Int): MapGrid<A> =
+            MapGrid(emptyMap(), boxOf(width, height))
+
+        fun <A> empty(box: Box = boxOf(0, 0)): MapGrid<A> =
+            MapGrid(emptyMap(), box)
+
+        /**
+         * Parse a character map into a sparse grid.
+         * Characters in [skip] are not stored (default: only `'.'`).
+         * [gridBox] keeps the full input rectangle (origin 0,0).
+         */
+        fun ofChars(
+            text: String,
+            skip: Set<Char> = setOf('.'),
+            default: Char? = null
+        ): MapGrid<Char> = ofChars(text.lines(), skip, default)
+
+        fun ofChars(
+            lines: List<String>,
+            skip: Set<Char> = setOf('.'),
+            default: Char? = null
+        ): MapGrid<Char> {
+            val map = LinkedHashMap<PosXY, Char>()
+            val h = lines.size
+            val w = lines.maxOfOrNull { it.length } ?: 0
+            for (y in 0 until h) {
+                val row = lines[y]
+                for (x in row.indices) {
+                    val c = row[x]
+                    if (c !in skip) map[PosXY(x, y)] = c
+                }
+            }
+            return MapGrid(map, boxOf(w, h), default)
+        }
+
+        fun <A> of(
+            text: String,
+            skip: Set<Char> = emptySet(),
+            default: A? = null,
+            parse: (Char) -> A
+        ): MapGrid<A> = of(text.lines(), skip, default, parse)
+
+        fun <A> of(
+            lines: List<String>,
+            skip: Set<Char> = emptySet(),
+            default: A? = null,
+            parse: (Char) -> A
+        ): MapGrid<A> {
+            val map = LinkedHashMap<PosXY, A>()
+            val h = lines.size
+            val w = lines.maxOfOrNull { it.length } ?: 0
+            for (y in 0 until h) {
+                val row = lines[y]
+                for (x in row.indices) {
+                    val c = row[x]
+                    if (c !in skip) map[PosXY(x, y)] = parse(c)
+                }
+            }
+            return MapGrid(map, boxOf(w, h), default)
+        }
+    }
+}
+
+fun String.asMapGrid(
+    skip: Set<Char> = setOf('.'),
+    default: Char? = null
+): MapGrid<Char> = MapGrid.ofChars(this, skip, default)

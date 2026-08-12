@@ -1,0 +1,16 @@
+product: jvm/lib
+
+dependencies:
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
+  - org.jetbrains.kotlin:kotlin-reflect:2.4.0
+
+test-dependencies:
+  - $kotlin.test
+  - org.junit.jupiter:junit-jupiter:5.14.0
+
+settings:
+  kotlin:
+    version: 2.4.0
+  jvm:
+    release: 21
+    storeParameterNames: true

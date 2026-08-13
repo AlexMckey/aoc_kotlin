@@ -2,7 +2,6 @@ package puzzle.util
 
 import console.Ansi
 import console.AnsiStyle
-import console.brightBlack
 import console.green
 import console.red
 import console.yellow
@@ -27,16 +26,14 @@ fun formatMemory(mb: Double): String = when {
 }
 
 fun timeColor(ms: Long): AnsiStyle = when {
-    ms < 100 -> { s -> s.green }
-    ms < 1000 -> { s -> s.brightBlack }
-    ms < 10000 -> { s -> s.yellow }
+    ms < 20 -> { s -> s.green }
+    ms < 200 -> { s -> s.yellow }
     else -> { s -> s.red }
 }
 
 fun memoryColor(mb: Double): AnsiStyle = when {
-    mb < 10 -> { s -> s.green }
-    mb < 100 -> { s -> s.brightBlack }
-    mb < 500 -> { s -> s.yellow }
+    mb < 1.0 -> { s -> s.green }
+    mb < 16.0 -> { s -> s.yellow }
     else -> { s -> s.red }
 }
 

@@ -29,6 +29,7 @@ To run a single day or a full year, execute that file’s `main` from the IDE, o
 module.yaml / project.yaml   # Kotlin CLI modules
 kotlin / kotlin.bat          # CLI wrappers
 mckey-lib/                   # shared lib: puzzle framework + utilities
+aoc-parse-ksp/               # KSP processor for @Fmt
 src/
   Main.kt                    # default app entry (placeholder)
   Examples/                  # parser usage examples

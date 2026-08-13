@@ -216,4 +216,26 @@ class AocParseLayer1Test {
         val p = Parse.fmt<PairInt>("{a}|{b}")
         assertEquals(PairInt(3, 7), p.parse("3|7").getOrThrow())
     }
+
+    @Test
+    fun `KSP generated parser is used for annotated Range`() {
+        val p: Parse<Range> = Range_FmtParse
+        assertEquals(Range(10, 25), p.parse("10-25").getOrThrow())
+        assertEquals("10-25", p.render(Range(10, 25)))
+        assertTrue(GeneratedParses.lookup(Range::class) === Range_FmtParse)
+    }
+
+    @Test
+    fun `FmtCheck unknown field lists available names`() {
+        val err = assertFailsWith<IllegalStateException> {
+            FmtCheck.validateFieldNames(
+                Template.parse("{from}-{too}"),
+                setOf("from", "to"),
+                "Range",
+            )
+        }
+        assertTrue(err.message!!.contains("too"), err.message)
+        assertTrue(err.message!!.contains("Available"), err.message)
+        assertTrue(err.message!!.contains("to"), err.message)
+    }
 }

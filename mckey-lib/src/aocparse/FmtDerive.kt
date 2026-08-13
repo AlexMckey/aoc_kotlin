@@ -1,7 +1,6 @@
 package aocparse
 
 import pos.Dir
-import pos.Dirs
 import pos.PosXY
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -61,7 +60,7 @@ internal object FmtDerive {
             error("@Fmt template error for $typeName: ${e.message}")
         }
 
-        validateFieldNames(items, labels.toSet(), typeName)
+        FmtCheck.validateFieldNames(items, labels.toSet(), typeName)
 
         val nameToIdx = labels.withIndex().associate { it.value to it.index }
         val nameToParam = labels.zip(params).toMap()
@@ -100,27 +99,6 @@ internal object FmtDerive {
                     }
                 }
             }
-        }
-    }
-
-    private fun validateFieldNames(items: List<TItem>, known: Set<String>, typeName: String) {
-        val used = items.mapNotNull { (it as? TItem.Field)?.name?.takeIf { n -> n != "_" } }
-        val unknown = used.filter { it !in known }.distinct()
-        if (unknown.isNotEmpty()) {
-            error(
-                "@Fmt for $typeName references unknown field(s): ${unknown.joinToString(", ")}. " +
-                    "Available: ${known.sorted().joinToString(", ")}"
-            )
-        }
-        val missing = known - used.toSet()
-        if (missing.isNotEmpty()) {
-            error(
-                "@Fmt for $typeName must bind all fields; missing: ${missing.sorted().joinToString(", ")}"
-            )
-        }
-        val dup = used.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
-        if (dup.isNotEmpty()) {
-            error("@Fmt for $typeName binds field(s) more than once: ${dup.joinToString(", ")}")
         }
     }
 
@@ -218,14 +196,10 @@ internal object FmtDerive {
         name: String,
         stop: String?
     ): (Cursor) -> Parsed<Any?> {
-        val raw: (Cursor) -> Parsed<String> = { c ->
-            if (stop != null) c.takeUntilLiteral(stop) else Parsed.ok(c.takeRest())
-        }
-        val stripped: (Cursor) -> Parsed<String> = { c -> raw(c).map { it.filterNot(Char::isWhitespace) } }
         val cls = type.classifier as? KClass<*>
         return when (mode) {
             "chars" -> { c ->
-                stripped(c).flatMap { s ->
+                FmtSupport.takeStripped(c, stop).flatMap { s ->
                     when {
                         cls == String::class -> Parsed.ok(s)
                         cls == CharArray::class -> Parsed.ok(s.toCharArray())
@@ -239,13 +213,7 @@ internal object FmtDerive {
                 }
             }
             "dirs" -> { c ->
-                stripped(c).flatMap { s ->
-                    val dirs = ArrayList<Dir>(s.length)
-                    for (ch in s) {
-                        val d = dirFromChar[ch]
-                            ?: return@flatMap Parsed.err(c.error("expected direction, got '$ch'"))
-                        dirs.add(d)
-                    }
+                FmtSupport.parseDirs(c, stop).flatMap { dirs ->
                     when {
                         isKotlinArray(cls) -> Parsed.ok(dirs.toTypedArray())
                         isListOf(type, PosXY::class) -> Parsed.ok(dirs.toList())
@@ -257,13 +225,6 @@ internal object FmtDerive {
             }
             else -> error("unknown field mode '#$mode' on '$name'")
         }
-    }
-
-    private val dirFromChar: Map<Char, Dir> = buildMap {
-        "NU^".forEach { put(it, Dirs.N) }
-        "SDv".forEach { put(it, Dirs.S) }
-        "ER>".forEach { put(it, Dirs.E) }
-        "WL<".forEach { put(it, Dirs.W) }
     }
 
     private fun collParse(
@@ -368,16 +329,7 @@ internal object FmtDerive {
                 else -> v.toString()
             }
             "dirs" -> {
-                fun ch(d: Any?): Char {
-                    val dir = d as Dir
-                    return when (dir) {
-                        Dirs.N -> '^'
-                        Dirs.E -> '>'
-                        Dirs.S -> 'v'
-                        Dirs.W -> '<'
-                        else -> '?'
-                    }
-                }
+                fun ch(d: Any?): Char = FmtSupport.dirChar(d as Dir)
                 when (v) {
                     is Array<*> -> v.joinToString("") { ch(it).toString() }
                     is Iterable<*> -> v.joinToString("") { ch(it).toString() }

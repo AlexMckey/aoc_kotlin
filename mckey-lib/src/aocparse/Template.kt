@@ -1,13 +1,18 @@
 package aocparse
 
-/** Compile-once format AST (Scala `TItem`). */
-internal sealed class TItem {
+/**
+ * Format-template AST (Scala `TItem`).
+ *
+ * Shared by runtime [FmtDerive] and the KSP processor — do not fork the grammar.
+ */
+sealed class TItem {
     data class Lit(val text: String) : TItem()
     data class Field(val name: String, val sep: String?, val mode: String?) : TItem()
     data object SoftWs : TItem()
 }
 
-internal object Template {
+/** Compile-once format template parser. Used at runtime and by KSP. */
+object Template {
 
     fun normalize(raw: String): String {
         val s =

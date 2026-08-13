@@ -118,6 +118,8 @@ internal object Layer0 {
 
         if (cls.java.isEnum) return EnumParse.of(cls)
 
+        GeneratedParses.lookup(cls)?.let { return it }
+
         FmtDerive.tryOf(cls)?.let { return it }
 
         error(

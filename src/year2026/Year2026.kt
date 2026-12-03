@@ -3,6 +3,9 @@ package year2026
 import kotlinx.coroutines.runBlocking
 import puzzle.core.Day
 import puzzle.runner.YearRunner
+import year2026.day00.Day00
+import year2026.day01.Day01
+import year2026.day02.Day02
 import year2026.day03.Day03
 import year2026.day03_alt.Day03alt
 
@@ -10,6 +13,9 @@ abstract class DayOf2026<I>(day: Int, title: String = "", alt: String? = null) :
     Day<I>(2026, day, title, alt)
 
 private val allDays = listOf<Day<*>>(
+    Day00,
+    Day01,
+    Day02,
     Day03, Day03alt,
 )
 

@@ -7,9 +7,5 @@ dependencies:
 settings:
   kotlin:
     version: 2.4.0
-    ksp:
-      version: 2.3.10
-      processors:
-        - ./aoc-parse-ksp
   jvm:
     release: 21

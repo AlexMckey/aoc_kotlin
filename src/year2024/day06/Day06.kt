@@ -13,7 +13,7 @@ data class GuardTravel(private val input: String) {
     private val start = Walker(grid.posOfChar('^')!!, Dirs.N)
 
     private fun withObstacle(p: PosXY): Board =
-        grid.set(p, '#') as Board
+        grid.set(p, '#')
 
     private fun patrol(): Pair<Set<PosXY>, Boolean> {
         val seen = mutableSetOf<Walker>()
@@ -31,8 +31,9 @@ data class GuardTravel(private val input: String) {
     }
 }
 
-object Day06 : DayOf2024(6, "Guard Gallivant") {
+object Day06 : DayOf2024<String>(6, "Guard Gallivant") {
 
+    override fun parse(raw: String): String = raw
     override fun part1(input: String): Any? = TODO()
     override fun part2(input: String): Any? = TODO()
 

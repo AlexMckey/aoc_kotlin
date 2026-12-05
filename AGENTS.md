@@ -29,7 +29,6 @@ To run a single day or a full year, execute that file’s `main` from the IDE, o
 module.yaml / project.yaml   # Kotlin CLI modules
 kotlin / kotlin.bat          # CLI wrappers
 mckey-lib/                   # shared lib: puzzle framework + utilities
-aoc-parse-ksp/               # KSP processor for @Fmt
 src/
   Main.kt                    # default app entry (placeholder)
   Examples/                  # parser usage examples
@@ -44,7 +43,7 @@ src/
 1. Create `src/year{YYYY}/day{NN}/Day{NN}.kt`
 2. Package: `year{YYYY}.day{NN}`
 3. `object DayNN : DayOf{YYYY}(NN, "Title")` (or `Day(year, day, title)`)
-4. Override `expected`, `tests`, `part1(input)`, `part2(input)`
+4. Override `expected`, `tests`, `part1` / `part2`; `parse` only if not `raw.parse<I>()`
 5. Standalone: `fun main() = DayRunner.runAndPrint(DayNN)` (or `{ DayRunner.runAndPrint(DayNN) }`)
 6. Register in `Year{YYYY}.kt` → `allDays` list
 
@@ -57,7 +56,7 @@ import puzzle.core.*
 import puzzle.runner.DayRunner
 import year2024.DayOf2024
 
-object DayNN : DayOf2024(NN, "Title") {
+object DayNN : DayOf2024<String>(NN, "Title") {
 
     override val expected = ExpectedResult(part1 = null, part2 = null)
 
@@ -72,6 +71,7 @@ object DayNN : DayOf2024(NN, "Title") {
         )
     )
 
+    override fun parse(raw: String) = raw   // only if I is not parse<I>()
     override fun part1(input: String): Any? = TODO()
     override fun part2(input: String): Any? = TODO()
 }
@@ -88,10 +88,10 @@ fun main() { DayRunner.runAndPrint(DayNN) }
 ### Year entrypoint
 
 ```kotlin
-abstract class DayOf2024(day: Int, title: String = "", alt: String? = null) :
-    Day(2024, day, title, alt)
+abstract class DayOf2024<I>(day: Int, title: String = "", alt: String? = null) :
+    Day<I>(2024, day, title, alt)
 
-private val allDays = listOf<Day>(Day01, Day02, /* ... */)
+private val allDays = listOf<Day<*>>(Day01, Day02, /* ... */)
 
 fun main() = runBlocking {
     YearRunner.run(2024, allDays)
@@ -102,7 +102,7 @@ fun main() = runBlocking {
 
 | Type | Role |
 |------|------|
-| `puzzle.core.Day` | Base: `year`, `day`, `title`, `alt?`; abstract `part1` / `part2` |
+| `puzzle.core.Day<I>` | Base: `year`, `day`, `title`, `alt?`; default `parse` = `raw.parse<I>()`; `part1` / `part2` on `I` |
 | `ExpectedResult(part1, part2)` | Known answers for real input |
 | `Test(name, input, expectedPart1, expectedPart2)` | Sample cases — **two separate expected args**, not a `Pair` |
 | `DayRunner.runAndPrint(day)` | Load input, run tests + real parts, print colored report |
@@ -129,7 +129,35 @@ Day number is zero-padded (`day01.txt`, …). File contents are trimmed on load.
 
 Use these packages in day solutions instead of reimplementing common AoC helpers.
 
-### `parser.*` — input parsing
+### `aocparse` — input parsing (recommended)
+
+The recommended structural parsing framework. Type-driven `input.parse<T>()`
+and `@Fmt` templates. See `mckey-lib/src/aocparse/README.md`
+and `src/Examples/AocParseExamples.kt`.
+
+```kotlin
+import aocparse.*
+
+input.parse<List<Int>>()                 // Layer 1: type-driven + separator ladder
+input.parse<Day05Input>()                // via @Fmt on a data class
+
+@Fmt("{before}|{after}")
+data class Rule(val before: Int, val after: Int)
+
+@Fmt("{rules:line}\n\n{prints:line}")
+data class Day05Input(val rules: Set<Rule>, val prints: List<List<Int>>)
+
+Parse.ints.parse(noisyText).getOrThrow()  // extract all ints
+```
+
+There is no `Parse<String>` (use `Word` / `Line` / `Rest`, or override `Day.parse`).
+There is no `Parse<Unit>` in `of<>` (`~` is `Parse.softWs`). `Boolean` is `true`/`false` only (use `Bits` for `1`/`0`/`#`/`.`).
+Collection fields in mixed `@Fmt` need an explicit `:spec` (`:hws`, `:line`, `:blocks`, `:glued`, `:comma`, or a literal).
+
+### `parser.*` — input parsing (deprecated)
+
+Soft-deprecated in favour of `aocparse`. Kept for the archived `old_year2024`
+solutions and simple one-off helpers; no new development.
 
 | Package | Role |
 |---------|------|
@@ -172,8 +200,8 @@ See `mckey-lib/src/parser/README.md` and `src/Examples/ParserExamples.kt`.
 
 ### `grid`
 
-- `Grid<A>` sealed: dense `Board` / `ArrayGrid`, sparse `MapGrid` (over `PosXY` + `Box`)
-- `MutableBoard` — thin in-place char grid (**not** `Grid`): `toMutable()` / `toBoard()` / `asMutableBoard()`
+- Dense `Board` (flat `CharArray`) / `ArrayGrid<A>` (flat `Array<A>`); sparse `MapGrid` (over `PosXY` + `Box`). No shared `Grid` interface.
+- `MutableBoard` — thin in-place char grid (flat `CharArray`): `toMutable()` / `toBoard()` / `asMutableBoard()`
 - Parse: `input.asBoard()`, `input.asMapGrid(skip)`, `ArrayGrid.of(text, parse)`, `board.toMapGrid(skip)`
 - Access: `grid[p]`, `p in grid`, immutable `set`; `MapGrid.withDefault` / free growth via `Box`
 - Neighbors: `near(dirs) { g, from, to -> … }` → `Neighbors<PosXY>`; `neighbors(p)`
@@ -221,7 +249,7 @@ See `mckey-lib/src/parser/README.md` and `src/Examples/ParserExamples.kt`.
 
 ## Conventions
 
-- Prefer parser/`exts` helpers over ad-hoc split/regex when they fit.
+- Prefer `aocparse` for structural input parsing; use `exts` helpers over ad-hoc split/regex when they fit.
 - Keep parse logic in private helpers (`parseInput`, nested data classes) when non-trivial.
 - Put sample inputs in `tests` with official sample answers; set `expected` after solving real input.
 - One primary object per day file; optional `_alt` package for second approaches.
@@ -231,4 +259,4 @@ See `mckey-lib/src/parser/README.md` and `src/Examples/ParserExamples.kt`.
 ## Notes
 
 - Root `src/Main.kt` is still the default IDE template hello-world; real work is year/day mains.
-- Deeper docs: `mckey-lib/src/puzzle/README.md`, `mckey-lib/src/grid/README.md`, `mckey-lib/src/parser/README.md` (prefer sources if docs lag).
+- Deeper docs: `mckey-lib/src/puzzle/README.md`, `mckey-lib/src/grid/README.md`, `mckey-lib/src/aocparse/README.md`, `mckey-lib/src/parser/README.md` (prefer sources if docs lag).

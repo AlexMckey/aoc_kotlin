@@ -1,6 +1,5 @@
 package aocparse
 
-import pos.Dir
 import pos.PosXY
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -10,7 +9,7 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.primaryConstructor
 
 /**
- * Runtime Layer 1: `@Fmt("…")` / [Parse.fmt] → combinators + [Parse.render].
+ * Runtime Layer 2: `@Fmt("…")` / [Parse.fmt] → compiled parse steps.
  */
 internal object FmtDerive {
 
@@ -19,54 +18,58 @@ internal object FmtDerive {
         class Bind(val idx: Int, val run: (Cursor) -> Parsed<Any?>) : Step()
     }
 
-    private sealed class Rend {
-        class Lit(val text: String) : Rend()
-        data object Soft : Rend()
-        class Field(val get: (Any) -> String) : Rend()
-    }
-
     fun tryOf(cls: KClass<*>): Parse<*>? {
         if (cls.java.isEnum) return null
+        if (cls.isSealed) return null
         val ctor = cls.primaryConstructor ?: return null
         val params = ctor.parameters.filter { it.kind == KParameter.Kind.VALUE }
         if (params.isEmpty()) return null
-        val template = cls.findAnnotation<Fmt>()?.template
+        val fmtAnn = cls.findAnnotation<Fmt>()
+        val template = fmtAnn?.template
             ?: if (cls.isData && params.size == 1) {
                 val name = params[0].name ?: return null
                 "{$name}"
             } else return null
-        return buildUntyped(cls, ctor, params, template)
+        val margin = fmtAnn?.margin ?: false
+        return buildUntyped(cls, ctor, params, template, margin)
     }
 
-    fun <T : Any> build(klass: KClass<T>, template: String): Parse<T> {
+    fun <T : Any> build(klass: KClass<T>, template: String, margin: Boolean = false): Parse<T> {
         val ctor = klass.primaryConstructor
             ?: error("Parse.fmt: no primary constructor for ${klass.simpleName}")
         val params = ctor.parameters.filter { it.kind == KParameter.Kind.VALUE }
         @Suppress("UNCHECKED_CAST")
-        return buildUntyped(klass, ctor, params, template) as Parse<T>
+        return buildUntyped(klass, ctor, params, template, margin) as Parse<T>
     }
 
     private fun buildUntyped(
         cls: KClass<*>,
         ctor: KFunction<Any>,
         params: List<KParameter>,
-        template: String
+        template: String,
+        margin: Boolean,
     ): Parse<Any> {
         val typeName = cls.simpleName ?: cls.toString()
+        if (margin && !Template.hasMarginMarker(template)) {
+            error("@Fmt for $typeName: margin = true requires a | margin marker on at least one line")
+        }
         val labels = params.map { it.name ?: error("Parse.fmt: unnamed parameter on $typeName") }
         val items = try {
-            Template.parse(template)
+            Template.parse(template, margin)
         } catch (e: IllegalStateException) {
             error("@Fmt template error for $typeName: ${e.message}")
         }
 
         FmtCheck.validateFieldNames(items, labels.toSet(), typeName)
+        val nameToType = labels.zip(params.map { it.type }).toMap()
+        FmtCheck.validateCollectionSpecs(items, nameToType, typeName)
+        FmtCheck.validateUnboundedBoundaries(items, nameToType, typeName)
+        FmtCheck.warnAdjacentNumericFields(items, nameToType, typeName)
 
         val nameToIdx = labels.withIndex().associate { it.value to it.index }
         val nameToParam = labels.zip(params).toMap()
 
         val steps = compileSteps(items, nameToIdx, nameToParam, typeName)
-        val rends = compileRender(items, nameToIdx, nameToParam)
 
         return object : Parse<Any> {
             override fun parseFrom(c: Cursor): Parsed<Any> {
@@ -89,16 +92,6 @@ internal object FmtDerive {
                     Parsed.err(c.error("Failed to construct $typeName: ${e.message}"))
                 }
             }
-
-            override fun render(a: Any): String = buildString {
-                for (part in rends) {
-                    when (part) {
-                        is Rend.Lit -> append(part.text)
-                        is Rend.Soft -> Unit
-                        is Rend.Field -> append(part.get(a))
-                    }
-                }
-            }
         }
     }
 
@@ -113,257 +106,112 @@ internal object FmtDerive {
         while (i < items.size) {
             when (val item = items[i]) {
                 is TItem.Lit -> {
-                    val text = item.text
-                    steps.add(Step.Effect { c -> Parse.lit(text).parseFrom(c) })
+                    val litP = Parse.lit(item.text)
+                    steps.add(Step.Effect { c -> litP.parseFrom(c) })
                     i++
                 }
                 is TItem.SoftWs -> {
                     steps.add(Step.Effect { c -> Parse.softWs.parseFrom(c) })
                     i++
                 }
-                is TItem.Field -> if (item.name == "_") {
-                    when (val next = items.getOrNull(i + 1)) {
-                        is TItem.Lit -> {
-                            val stop = next.text
-                            steps.add(Step.Effect { c -> Parse.discardUntil(stop).parseFrom(c) })
-                            i += 2
-                        }
-                        is TItem.Field if next.name != "_" -> {
-                            val p = fieldParser(nameToParam.getValue(next.name).type)
-                            steps.add(Step.Effect { c -> Parse.discardUntilReady(p).parseFrom(c) })
-                            i++
-                        }
-                        else -> {
-                            steps.add(Step.Effect { c -> Parse.discardWord.parseFrom(c) })
-                            i++
-                        }
-                    }
-                } else {
+                is TItem.Field -> {
                     val idx = nameToIdx.getValue(item.name)
                     val param = nameToParam.getValue(item.name)
-                    val sep = item.sep ?: param.findAnnotation<sepBy>()?.separator
-                    val mode = item.mode
-                        ?: if (param.findAnnotation<chars>() != null) "chars"
-                        else if (param.findAnnotation<dirs>() != null) "dirs"
-                        else null
-                    val nextLit = (items.getOrNull(i + 1) as? TItem.Lit)?.text
-                    val bind = bindField(item.name, param.type, sep, mode, nextLit, typeName)
+                    val fieldType = param.type
+                    if (item.spec != null) requireCollection(fieldType, item.name)
+                    val nextLit = (items.getOrNull(i + 1) as? TItem.Lit)?.text?.takeIf { it.isNotEmpty() }
+                    val isolate = nextLit != null && (item.spec != null || !FmtCheck.isBoundedLeaf(fieldType))
+                    val bind = bindField(item.name, fieldType, item.spec, nextLit, isolate, typeName)
                     steps.add(Step.Bind(idx, bind))
-                    // valueUntil / sepUntil / takeUntilLiteral consume the following literal
-                    i += if (nextLit != null) 2 else 1
+                    i += if (isolate) 2 else 1
                 }
             }
         }
         return steps
     }
 
+    private fun requireCollection(type: KType, name: String) {
+        if (!FmtCheck.isCollectionType(type)) {
+            error("Field '$name: $type' uses :separator but is not List/Set/Array")
+        }
+    }
+
     private fun bindField(
         name: String,
         type: KType,
-        sep: String?,
-        mode: String?,
+        spec: String?,
         nextLit: String?,
-        typeName: String
+        isolate: Boolean,
+        typeName: String,
     ): (Cursor) -> Parsed<Any?> {
-        if (mode != null) {
-            if (sep != null) error("field '$name' cannot combine #$mode with :separator")
-            return modeParse(mode, type, name, nextLit)
+        val inner: Parse<Any?> = when {
+            spec != null && isolate && nextLit != null -> collParse(type, name, spec, nextLit, typeName)
+            spec != null -> collParse(type, name, spec, null, typeName)
+            isolate && nextLit != null -> Parse.field(name, Parse.valueUntil(nextLit, fieldParser(type)))
+            else -> Parse.field(name, fieldParser(type))
         }
-        return when {
-            sep != null && nextLit != null -> collParse(type, name, sep, nextLit, typeName)
-            sep != null -> collParse(type, name, sep, null, typeName)
-            nextLit != null -> { c ->
-                val p = fieldParser(type)
-                Parse.field(name, Parse.valueUntil(nextLit, p)).parseFrom(c)
-            }
-            else -> { c ->
-                Parse.field(name, fieldParser(type)).parseFrom(c)
-            }
-        }
+        return { c -> inner.parseFrom(c) }
     }
 
     private fun fieldParser(type: KType): Parse<Any?> {
         val cls = type.classifier as? KClass<*>
+        // Dir is a typealias of PosXY, so it cannot live in of<>. Template fields of
+        // that type are the one-character direction parser (Scala `Parse[Dir]`).
         @Suppress("UNCHECKED_CAST")
         if (cls == PosXY::class) return Parse.dir as Parse<Any?>
         @Suppress("UNCHECKED_CAST")
         return Parse.of(type) as Parse<Any?>
     }
 
-    private fun modeParse(
-        mode: String,
-        type: KType,
-        name: String,
-        stop: String?
-    ): (Cursor) -> Parsed<Any?> {
+    private fun collElemParser(type: KType, name: String, typeName: String): Parse<Any?> {
         val cls = type.classifier as? KClass<*>
-        return when (mode) {
-            "chars" -> { c ->
-                FmtSupport.takeStripped(c, stop).flatMap { s ->
-                    when {
-                        cls == String::class -> Parsed.ok(s)
-                        cls == CharArray::class -> Parsed.ok(s.toCharArray())
-                        isKotlinArray(cls) && type.arguments.firstOrNull()?.type?.classifier == Char::class ->
-                            Parsed.ok(s.map { it }.toTypedArray())
-                        isListOf(type, Char::class) -> Parsed.ok(s.toList())
-                        else -> Parsed.err(
-                            c.error("#chars field '$name' must be Array<Char>, List<Char>, CharArray, or String")
-                        )
-                    }
-                }
-            }
-            "dirs" -> { c ->
-                FmtSupport.parseDirs(c, stop).flatMap { dirs ->
-                    when {
-                        isKotlinArray(cls) -> Parsed.ok(dirs.toTypedArray())
-                        isListOf(type, PosXY::class) -> Parsed.ok(dirs.toList())
-                        else -> Parsed.err(
-                            c.error("#dirs field '$name' must be Array<Dir> or List<Dir>")
-                        )
-                    }
-                }
-            }
-            else -> error("unknown field mode '#$mode' on '$name'")
+            ?: error("Field '$name' on $typeName: expected a collection type")
+        val elemType = type.arguments.firstOrNull()?.type
+        return if (elemType != null) {
+            fieldParser(elemType)
+        } else if (cls == IntArray::class) {
+            @Suppress("UNCHECKED_CAST")
+            Parse.int as Parse<Any?>
+        } else if (cls == LongArray::class) {
+            @Suppress("UNCHECKED_CAST")
+            Parse.long as Parse<Any?>
+        } else {
+            error("Field '$name: $type' uses :separator but is not List/Set/Array")
         }
     }
 
     private fun collParse(
         type: KType,
         name: String,
-        sep: String,
+        spec: String,
         stop: String?,
         typeName: String
-    ): (Cursor) -> Parsed<Any?> {
+    ): Parse<Any?> {
         val cls = type.classifier as? KClass<*>
             ?: error("Field '$name' on $typeName: expected a collection type")
         val elemType = type.arguments.firstOrNull()?.type
-        val elem: Parse<Any?> = if (elemType != null) {
-            fieldParser(elemType)
-        } else if (cls == IntArray::class) {
-            @Suppress("UNCHECKED_CAST")
-            Parse.int as Parse<Any?>
-        } else {
-            error("Field '$name: $type' uses :separator but is not List/Set/Array")
-        }
+        val elem = collElemParser(type, name, typeName)
 
         val listP: Parse<List<Any?>> =
-            if (stop != null) Parse.sepUntil(sep, stop, elem)
-            else Parse.sepRest(sep, elem)
+            if (stop != null) Parse.sepUntil(spec, stop, elem)
+            else Parse.sepBy(elem, spec)
         val named = Parse.field(name, listP)
 
-        return { c ->
-            named.parseFrom(c).map { xs ->
-                when {
-                    isList(cls) -> xs
-                    isSet(cls) -> xs.toSet()
-                    isKotlinArray(cls) -> {
-                        val ecls = (elemType?.classifier as? KClass<*>) ?: Any::class
-                        toTypedArray(xs, ecls)
-                    }
-                    cls == IntArray::class -> xs.map { it as Int }.toIntArray()
-                    cls == LongArray::class -> xs.map { it as Long }.toLongArray()
-                    else -> error(
-                        "Field '$name: $type' uses :separator but is not List/Set/Array"
-                    )
+        return named.map { xs ->
+            when {
+                isList(cls) -> xs
+                isSet(cls) -> xs.toSet()
+                isKotlinArray(cls) -> {
+                    val ecls = (elemType?.classifier as? KClass<*>) ?: Any::class
+                    toTypedArray(xs, ecls)
                 }
+                cls == IntArray::class -> xs.map { it as Int }.toIntArray()
+                cls == LongArray::class -> xs.map { it as Long }.toLongArray()
+                else -> error(
+                    "Field '$name: $type' uses :separator but is not List/Set/Array"
+                )
             }
         }
-    }
-
-    private fun compileRender(
-        items: List<TItem>,
-        nameToIdx: Map<String, Int>,
-        nameToParam: Map<String, KParameter>
-    ): List<Rend> {
-        val parts = ArrayList<Rend>()
-        var i = 0
-        while (i < items.size) {
-            when (val item = items[i]) {
-                is TItem.Lit -> {
-                    parts.add(Rend.Lit(item.text))
-                    i++
-                }
-                is TItem.SoftWs -> {
-                    parts.add(Rend.Soft)
-                    i++
-                }
-                is TItem.Field -> if (item.name == "_") {
-                    when (val next = items.getOrNull(i + 1)) {
-                        is TItem.Lit -> {
-                            parts.add(Rend.Lit(next.text))
-                            i += 2
-                        }
-                        else -> i++
-                    }
-                } else {
-                    val idx = nameToIdx.getValue(item.name)
-                    val param = nameToParam.getValue(item.name)
-                    val sep = item.sep ?: param.findAnnotation<sepBy>()?.separator
-                    val mode = item.mode
-                        ?: if (param.findAnnotation<chars>() != null) "chars"
-                        else if (param.findAnnotation<dirs>() != null) "dirs"
-                        else null
-                    parts.add(Rend.Field { a -> renderField(a, idx, param.type, sep, mode, item.name) })
-                    i++
-                }
-            }
-        }
-        return parts
-    }
-
-    private fun renderField(
-        a: Any,
-        idx: Int,
-        type: KType,
-        sep: String?,
-        mode: String?,
-        name: String
-    ): String {
-        val v = productElement(a, idx)
-        return when (mode) {
-            "chars" -> when (v) {
-                is String -> v
-                is CharArray -> String(v)
-                is Array<*> -> v.joinToString("")
-                is Iterable<*> -> v.joinToString("")
-                else -> v.toString()
-            }
-            "dirs" -> {
-                fun ch(d: Any?): Char = FmtSupport.dirChar(d as Dir)
-                when (v) {
-                    is Array<*> -> v.joinToString("") { ch(it).toString() }
-                    is Iterable<*> -> v.joinToString("") { ch(it).toString() }
-                    else -> v.toString()
-                }
-            }
-            else -> {
-                if (sep == null) {
-                    fieldParser(type).render(v)
-                } else {
-                    val xs: Iterable<*> = when (v) {
-                        is Iterable<*> -> v
-                        is IntArray -> v.toList()
-                        is LongArray -> v.toList()
-                        is Array<*> -> v.toList()
-                        else -> error("Field '$name' has separator but is not a collection")
-                    }
-                    val elemType = type.arguments.firstOrNull()?.type
-                    val ep = if (elemType != null) fieldParser(elemType) else Parse.int as Parse<Any?>
-                    xs.joinToString(sep) { x -> if (x == null) "" else ep.render(x) }
-                }
-            }
-        }
-    }
-
-    private fun productElement(a: Any, idx: Int): Any? {
-        val cls = a::class
-        val ctor = cls.primaryConstructor
-            ?: error("cannot render ${cls.simpleName}: no primary constructor")
-        val params = ctor.parameters.filter { it.kind == KParameter.Kind.VALUE }
-        val p = params[idx]
-        val prop = cls.members.firstOrNull { it.name == p.name }
-            ?: error("cannot render field ${p.name}")
-        return prop.call(a)
     }
 
     private fun isList(cls: KClass<*>): Boolean =
@@ -376,11 +224,6 @@ internal object FmtDerive {
     private fun isKotlinArray(cls: KClass<*>?): Boolean =
         cls == Array::class || cls?.qualifiedName == "kotlin.Array" || cls?.simpleName == "Array"
 
-    private fun isListOf(type: KType, elem: KClass<*>): Boolean {
-        val cls = type.classifier as? KClass<*> ?: return false
-        return isList(cls) && type.arguments.firstOrNull()?.type?.classifier == elem
-    }
-
     private fun toTypedArray(list: List<Any?>, elemClass: KClass<*>): Array<*> {
         val jvm = elemClass.javaObjectType
         val arr = java.lang.reflect.Array.newInstance(jvm, list.size)
@@ -388,5 +231,3 @@ internal object FmtDerive {
         return arr as Array<*>
     }
 }
-
-

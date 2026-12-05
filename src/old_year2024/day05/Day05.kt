@@ -22,7 +22,7 @@ private fun parseInputStrings(input: String): Pair<Rules, Prints> =
 typealias Rules = Set<Pair<Int, Int>>
 typealias Prints = List<List<Int>>
 
-object Day05 : DayOf2024(5, "Print Queue") {
+object Day05 : DayOf2024<Pair<Rules, Prints>>(5, "Print Queue") {
 
     override val expected = ExpectedResult(part1 = 6267, part2 = 5184)
 
@@ -73,16 +73,18 @@ object Day05 : DayOf2024(5, "Print Queue") {
             }
         }
 
-    override fun part1(input: String): Any? {
-        val (rules, prints) = parseInputStrings(input)
+    override fun parse(raw: String): Pair<Rules, Prints> = parseInputStrings(raw)
+
+    override fun part1(input: Pair<Rules, Prints>): Any? {
+        val (rules, prints) = input
         return prints
             .filter { it == it.sortedWith(cmpr(rules)) }
             .sumOf { it.middle }
     }
 
 
-    override fun part2(input: String): Any? {
-        val (rules, prints) = parseInputStrings(input)
+    override fun part2(input: Pair<Rules, Prints>): Any? {
+        val (rules, prints) = input
         return prints
             .filter { it != it.sortedWith(cmpr(rules)) }
             .map { it.sortedWith(cmpr(rules)) }

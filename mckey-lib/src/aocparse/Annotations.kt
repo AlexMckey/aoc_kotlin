@@ -1,9 +1,9 @@
 package aocparse
 
 /**
- * Format template for product derivation (AocParse Layer 1).
+ * Format template for product derivation (AocParse Layer 2).
  *
- * Syntax matches Scala `@fmt` / Rust: `{field}` and `{field:sep}`.
+ * Syntax matches Scala `@fmt`: `{field}` and `{field:spec}`.
  *
  * ```
  * @Fmt("{cnt} {color}")
@@ -12,50 +12,15 @@ package aocparse
  * @Fmt("Game {id}: {rounds:; }")
  * data class Game(val id: Int, val rounds: List<Round>)
  * ```
- */
-@Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class Fmt(val template: String)
-
-/**
- * Explicit separator for a collection field when the template has no `:sep`.
  *
- * ```
- * @Fmt("{vals}")
- * data class Csv(@sepBy(",") val vals: List<Int>)
- * ```
- */
-@Target(AnnotationTarget.VALUE_PARAMETER, AnnotationTarget.FIELD, AnnotationTarget.PROPERTY)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class sepBy(val separator: String)
-
-/**
- * Literal token for an enum entry (RFC `case Wall is '#'`).
+ * Also used as a **literal** on enum entries / sealed objects (no fields in the template).
  *
- * ```
- * enum class Cell {
- *     @lit("#") Wall,
- *     @lit(".") Open,
- * }
- * ```
- * Without `@lit`, the entry name is the token (`U`, `D`, …).
+ * Multiline templates: one leading and one trailing newline of the template
+ * are stripped. CRLF in the template is normalized to LF (same as input).
+ * Remaining whitespace is significant. `stripMargin` runs only when
+ * `margin = true` (2024/13-style `|` lines). A leading `|` is otherwise a
+ * literal character of the template.
  */
-@Target(AnnotationTarget.FIELD)
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FIELD)
 @Retention(AnnotationRetention.RUNTIME)
-annotation class lit(val value: String)
-
-/**
- * Remaining fragment with whitespace dropped, as characters.
- * Equivalent to `{name#chars}`. Types: `Array<Char>`, `List<Char>`, `String`.
- */
-@Target(AnnotationTarget.VALUE_PARAMETER, AnnotationTarget.FIELD, AnnotationTarget.PROPERTY)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class chars
-
-/**
- * Remaining fragment with whitespace dropped, as grid directions.
- * Equivalent to `{name#dirs}`. Types: `Array<Dir>`, `List<Dir>`.
- */
-@Target(AnnotationTarget.VALUE_PARAMETER, AnnotationTarget.FIELD, AnnotationTarget.PROPERTY)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class dirs
+annotation class Fmt(val template: String, val margin: Boolean = false)

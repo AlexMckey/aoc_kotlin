@@ -5,7 +5,7 @@ import puzzle.runner.DayRunner
 import match.int
 import year2024.DayOf2024
 
-object Day03 : DayOf2024(3, "Mull It Over") {
+object Day03 : DayOf2024<String>(3, "Mull It Over") {
 
     override val expected = ExpectedResult(170778545, 82868252)
 
@@ -33,6 +33,8 @@ object Day03 : DayOf2024(3, "Mull It Over") {
                 else -> acc to on
             }
         }.first
+
+    override fun parse(raw: String): String = raw
 
     override fun part1(input: String): Any? = calc(input, ignoreCtrl = true)
     override fun part2(input: String): Any? = calc(input)

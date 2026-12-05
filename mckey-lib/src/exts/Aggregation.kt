@@ -51,3 +51,6 @@ fun <K> Iterable<Pair<K, Long>>.sumPairsToMap(): Map<K, Long> =
 
 fun <K> Iterable<Pair<K, Int>>.sumPairsToMapInt(): Map<K, Int> =
     sumToMapInt { it }
+
+fun Iterable<Int>.mul(): Long =
+    this.fold(1L) { acc, cur -> acc * cur }

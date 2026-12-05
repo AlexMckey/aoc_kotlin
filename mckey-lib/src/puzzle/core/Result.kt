@@ -31,8 +31,25 @@ data class TestRunResult(
 )
 
 data class RunResult(
-    val day: Day,
+    val day: Day<*>,
     val testResults: List<TestRunResult>,
     val realResults: List<PartResult>,
-    val loadMeasurement: Measurement = Measurement(0, 0.0)
+    val loadMeasurement: Measurement = Measurement(0, 0.0),
+    val parseMeasurement: Measurement = Measurement(0, 0.0),
 )
+
+/** Compare part results; boxed Int/Long count as the same number. */
+fun answersEqual(result: Any?, expected: Any?): Boolean {
+    if (result == expected) return true
+    val a = result.asAnswerLong() ?: return false
+    val b = expected.asAnswerLong() ?: return false
+    return a == b
+}
+
+private fun Any?.asAnswerLong(): Long? = when (this) {
+    is Long -> this
+    is Int -> toLong()
+    is Short -> toLong()
+    is Byte -> toLong()
+    else -> null
+}

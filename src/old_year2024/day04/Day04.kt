@@ -2,11 +2,11 @@ package old_year2024.day04
 
 import puzzle.core.*
 import puzzle.runner.DayRunner
-import grid.asBoard
+import grid.Board
 import pos.Dirs
 import year2024.DayOf2024
 
-object Day04 : DayOf2024(4, "Ceres Search") {
+object Day04 : DayOf2024<Board>(4, "Ceres Search") {
 
     override val expected = ExpectedResult(2549, 2003)
 
@@ -29,10 +29,8 @@ object Day04 : DayOf2024(4, "Ceres Search") {
             expectedPart2 = 9
         )
     )
-    private fun parseInput(input: String) = input.asBoard()
-
-    override fun part1(input: String): Any? {
-        val g = parseInput(input)
+    override fun part1(input: Board): Any? {
+        val g = input
         return g.filter { ch: Char -> ch == 'X' }
             .allPos
             .sumOf { p -> Dirs.All
@@ -41,8 +39,8 @@ object Day04 : DayOf2024(4, "Ceres Search") {
                     .joinToString("") == "XMAS" } }
     }
 
-    override fun part2(input: String): Any? {
-        val g = parseInput(input)
+    override fun part2(input: Board): Any? {
+        val g = input
         val pat = listOf("MSSM", "SMMS", "MMSS", "SSMM")
         return g.filter { ch: Char -> ch == 'A' }
             .allPos

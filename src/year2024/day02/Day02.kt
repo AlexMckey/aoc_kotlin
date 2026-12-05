@@ -1,7 +1,6 @@
 package year2024.day02
 
 import aocparse.Fmt
-import aocparse.parse
 import puzzle.core.*
 import puzzle.runner.DayRunner
 import year2024.DayOf2024
@@ -9,7 +8,7 @@ import year2024.DayOf2024
 import kotlin.math.absoluteValue
 import kotlin.math.sign
 
-object Day02 : DayOf2024(2, "Red-Nosed Reports") {
+object Day02 : DayOf2024<List<Day02.Report>>(2, "Red-Nosed Reports") {
 
     override val expected = ExpectedResult(432, 488)
 
@@ -26,7 +25,7 @@ object Day02 : DayOf2024(2, "Red-Nosed Reports") {
         )
     )
 
-    @Fmt("{report: }")
+    @Fmt("{report:hws}")
     class Report(private val report: List<Int>){
         private val goalSign = (report.first() - report.last()).sign
         fun isSafe(): Boolean = report.zipWithNext(Int::minus)
@@ -35,11 +34,10 @@ object Day02 : DayOf2024(2, "Red-Nosed Reports") {
             .any{ Report(report.slice(report.indices - it)).isSafe() }
     }
 
-    override fun part1(input: String): Any? = input.parse<List<Report>>().count { it.isSafe() }
+    override fun part1(input: List<Report>): Any? = input.count { it.isSafe() }
 
-    override fun part2(input: String): Any? =
-        input.parse<List<Report>>()
-            .count { it.isSafe() || it.isSafeWithOneBad() }
+    override fun part2(input: List<Report>): Any? =
+        input.count { it.isSafe() || it.isSafeWithOneBad() }
 }
 
 fun main() { DayRunner.runAndPrint(Day02) }

@@ -1,14 +1,13 @@
 package year2024.day05_alt
 
 import aocparse.Fmt
-import aocparse.parse
 import exts.middle
 import puzzle.core.*
 import puzzle.runner.DayRunner
 import traverse.topologicalSort
 import year2024.DayOf2024
 
-object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
+object Day05alt : DayOf2024<Day05alt.Day05Input>(5, "Print Queue", alt = "topo") {
 
     override val expected = ExpectedResult(part1 = 6267, part2 = 5184)
 
@@ -53,7 +52,7 @@ object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
     @Fmt("{before}|{after}")
     data class Rule(val before: Int, val after: Int)
 
-    @Fmt("{rules:\n}\n\n{prints:\n}")
+    @Fmt("{rules:line}\n\n{prints:line}")
     data class Day05Input(val rules: Set<Rule>, val prints: List<List<Int>>)
 
     /** Only rules whose both pages appear in [pages]; edge before → after. */
@@ -79,16 +78,14 @@ object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
         }
     }
 
-    override fun part1(input: String): Any? {
-        val data = input.parse<Day05Input>()
-        return data.prints.filter { isValid(it, data.rules) }.sumOf { it.middle }
+    override fun part1(input: Day05Input): Any? {
+        return input.prints.filter { isValid(it, input.rules) }.sumOf { it.middle }
     }
 
-    override fun part2(input: String): Any? {
-        val data = input.parse<Day05Input>()
-        return data.prints
-            .filterNot { isValid(it, data.rules) }
-            .sumOf { orderPages(it, data.rules).middle }
+    override fun part2(input: Day05Input): Any? {
+        return input.prints
+            .filterNot { isValid(it, input.rules) }
+            .sumOf { orderPages(it, input.rules).middle }
     }
 }
 

@@ -14,10 +14,3 @@ settings:
   jvm:
     release: 21
     storeParameterNames: true
-
-test-settings:
-  kotlin:
-    ksp:
-      version: 2.3.10
-      processors:
-        - ../aoc-parse-ksp

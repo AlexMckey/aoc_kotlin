@@ -12,7 +12,7 @@ import old_year2024.day05.Day05
 import old_year2024.day05_alt.Day05alt
 import old_year2024.day05_alt2.Day05alt2
 
-private val allDays = listOf<Day>(
+private val allDays = listOf<Day<*>>(
     Day01, Day01alt,
     Day03, Day03alt,
     Day04,

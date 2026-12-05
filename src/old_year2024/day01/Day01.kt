@@ -8,7 +8,7 @@ import exts.pair
 import year2024.DayOf2024
 import kotlin.math.absoluteValue
 
-object Day01 : DayOf2024( 1, "Historian Hysteria") {
+object Day01 : DayOf2024<Pair<List<Int>, List<Int>>>(1, "Historian Hysteria") {
 
     override val expected = ExpectedResult(1151792, 21790168)
 
@@ -28,17 +28,17 @@ object Day01 : DayOf2024( 1, "Historian Hysteria") {
         )
     )
 
-    private fun parseInput(str: String): Pair<List<Int>, List<Int>> =
-        str.allInts().chunked(2) { it.pair }.unzip()
+    override fun parse(raw: String): Pair<List<Int>, List<Int>> =
+        raw.allInts().chunked(2) { it.pair }.unzip()
 
-    override fun part1(input: String): Any? {
-        val (ids1, ids2) = parseInput(input)
+    override fun part1(input: Pair<List<Int>, List<Int>>): Any? {
+        val (ids1, ids2) = input
         return ids1.sorted().zip(ids2.sorted())
             .sumOf { (a, b) -> (a - b).absoluteValue }
     }
 
-    override fun part2(input: String): Any? {
-        val (ids1, ids2) = parseInput(input)
+    override fun part2(input: Pair<List<Int>, List<Int>>): Any? {
+        val (ids1, ids2) = input
         val ids2Cnt = ids2.groupCount()
         return ids1.sumOf { it * ids2Cnt.getOrDefault(it, 0) }
     }

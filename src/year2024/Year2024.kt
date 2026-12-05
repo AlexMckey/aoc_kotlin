@@ -11,9 +11,10 @@ import year2024.day04.Day04
 import year2024.day05.Day05
 import year2024.day05_alt.Day05alt
 
-abstract class DayOf2024(day: Int, title: String = "", alt: String? = null): Day(2024, day, title, alt)
+abstract class DayOf2024<I>(day: Int, title: String = "", alt: String? = null) :
+    Day<I>(2024, day, title, alt)
 
-private val allDays = listOf<Day>(
+private val allDays = listOf<Day<*>>(
     Day01, Day01alt,
     Day03, Day03alt,
     Day04,

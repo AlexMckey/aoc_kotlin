@@ -74,7 +74,7 @@ class MapGridTest {
     @Test
     fun `rawSet does not mutate original`() {
         val g = MapGrid.of(3, 3, PosXY(0, 0) to "A")
-        val updated = g.rawSet(1, 1, "B") as MapGrid<String>
+        val updated = g.rawSet(1, 1, "B")
         assertEquals(1, g.size)
         assertEquals(2, updated.size)
     }

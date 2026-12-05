@@ -5,6 +5,7 @@ class Box(p1: PosXY, p2: PosXY) {
     val ru = p1 max p2
     val first = lb
     val second = ru
+    //TODO Добавить свойства rb и lu
 
     val width: Int get() = ru.x - lb.x + 1
     val height: Int get() = ru.y - lb.y + 1

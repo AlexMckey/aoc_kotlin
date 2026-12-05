@@ -1,23 +1,32 @@
 package aocparse
 
+import grid.MapGrid
 import java.math.BigInteger
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
 import kotlin.reflect.full.isSubclassOf
-import kotlin.reflect.full.withNullability
 
 /**
- * Layer 0 — type-driven [Parse] via [typeOf] and the separator ladder.
+ * Layer 1 — type-driven [Parse] via [typeOf] and the separator ladder.
  *
- * `String` is a word (`\S+`), not the rest of the fragment: use [Rest] / [Line].
+ * There is no `Parse<String>`: use [Word] / [Line] / [Rest].
  * `pos.Dir` is an alias of `PosXY`, so it is **not** in [of] (use [Parse.dir] / [Parse.pos]).
+ * There is no `Parse<A?>`; use `.opt` at Layer 3.
  *
- * Extra types: [register] a [Parse] (library init or day code), or put `@Fmt` on a data class.
+ * Extra types: [Parse.register] a [Parse] (library init or day code), or put `@Fmt` on a data class.
+ *
+ * Thread-safe: [of] is lock-free on cache hits (safe under concurrent day runs);
+ * builds and [register] are serialized. Cyclic type dependencies fail with a clear error.
  */
 internal object Layer0 {
 
-    private val cache = HashMap<KType, Parse<*>>()
+    private val cache = ConcurrentHashMap<KType, Parse<*>>()
     private val byClass = HashMap<KClass<*>, Parse<*>>()
+    private val lock = Any()
+
+    /** Types currently being built on this thread (cycle detection). */
+    private val inProgress = ThreadLocal.withInitial { HashSet<KType>() }
 
     init {
         registerAtom(Int::class, Parse.int)
@@ -26,8 +35,6 @@ internal object Layer0 {
         registerAtom(BigInteger::class, Parse.bigInt)
         registerAtom(Char::class, Parse.char)
         registerAtom(Boolean::class, Parse.boolean)
-        registerAtom(String::class, Parse.string)
-        registerAtom(Unit::class, Parse.unit)
         registerAtom(Word::class, Parse.word)
         registerAtom(Line::class, Parse.line)
         registerAtom(Rest::class, Parse.rest)
@@ -37,15 +44,31 @@ internal object Layer0 {
     }
 
     fun <T : Any> register(klass: KClass<T>, parser: Parse<T>) {
-        byClass[klass] = parser
-        cache.keys.removeAll { (it.classifier as? KClass<*>) == klass }
+        synchronized(lock) {
+            byClass[klass] = parser
+            cache.keys.removeAll { (it.classifier as? KClass<*>) == klass }
+        }
     }
 
     private fun <T : Any> registerAtom(klass: KClass<T>, parser: Parse<T>) {
         byClass[klass] = parser
     }
 
-    fun of(type: KType): Parse<*> = cache.getOrPut(type) { build(type) }
+    fun of(type: KType): Parse<*> {
+        cache[type]?.let { return it }
+        synchronized(lock) {
+            cache[type]?.let { return it }
+            val building = inProgress.get()
+            if (!building.add(type)) error("Cyclic type dependency: $type")
+            try {
+                val p = build(type)
+                cache[type] = p
+                return p
+            } finally {
+                building.remove(type)
+            }
+        }
+    }
 
     fun explain(type: KType, sample: String): String = buildString {
         explainInto(type, sample, 0, this)
@@ -53,9 +76,9 @@ internal object Layer0 {
 
     private fun build(type: KType): Parse<*> {
         if (type.isMarkedNullable) {
-            val inner = of(type.withNullability(false))
-            @Suppress("UNCHECKED_CAST")
-            return Parse.opt(inner as Parse<Any?>)
+            error(
+                "No Parse for $type. There is no Parse<A?>; use Parse.opt at Layer 3."
+            )
         }
 
         val cls = type.classifier as? KClass<*>
@@ -66,29 +89,21 @@ internal object Layer0 {
         }
 
         when {
-            cls == grid.Grid::class -> {
-                val cell = type.arguments.firstOrNull()?.type?.classifier
-                if (cell == null || cell == Char::class) return Parse.board
-                error("Parse.of: only Grid<Char> (and Board) is built-in")
-            }
             isList(cls) -> return listFromLadder(elem(type))
             isSet(cls) -> {
                 val e = elem(type)
-                return listFromLadder(e).map({ it.toSet() }, { it.toList() })
+                return listFromLadder(e).map { it.toSet() }
             }
             isKotlinArray(cls) -> {
                 val e = elem(type)
                 val elemClass = (type.arguments.first().type?.classifier as? KClass<*>)
                     ?: error("Parse.of: Array element type missing in $type")
-                return listFromLadder(e).map(
-                    { list -> toTypedArray(list, elemClass) },
-                    { arr -> arr.toList() }
-                )
+                return listFromLadder(e).map { list -> toTypedArray(list, elemClass) }
             }
             cls == IntArray::class ->
-                return intListFromLadder().map({ it.toIntArray() }, { it.toList() })
+                return typedListFromLadder(Parse.int).map { it.toIntArray() }
             cls == LongArray::class ->
-                return longListFromLadder().map({ it.toLongArray() }, { it.toList() })
+                return typedListFromLadder(Parse.long).map { it.toLongArray() }
             cls == Pair::class -> {
                 val a = arg(type, 0)
                 val b = arg(type, 1)
@@ -102,15 +117,19 @@ internal object Layer0 {
             }
             cls == Lines::class -> {
                 val e = elem(type)
-                return Parse.lines(e).map({ Lines(it) }, { it.value })
+                return Parse.lines(e).map { Lines(it) }
             }
             cls == Blocks::class -> {
                 val e = elem(type)
-                return Parse.blocks(e).map({ Blocks(it) }, { it.value })
+                return Parse.blocks(e).map { Blocks(it) }
             }
-            cls == Sep::class -> {
-                val e = elem(type)
-                return Parse.sepBy(e, ",").map({ Sep(it) }, { it.value })
+            cls == MapGrid::class -> {
+                val elemCls = type.arguments.firstOrNull()?.type?.classifier
+                if (elemCls == Char::class) return Parse.mapGrid
+                error(
+                    "Parse.of: only MapGrid<Char> is built-in (got $type). " +
+                        "Use asMapGrid / MapGrid.of / Parse.register."
+                )
             }
         }
 
@@ -118,14 +137,17 @@ internal object Layer0 {
 
         if (cls.java.isEnum) return EnumParse.of(cls)
 
-        GeneratedParses.lookup(cls)?.let { return it }
+        if (cls.isSealed) {
+            SumParse.tryOf(cls)?.let { return it }
+        }
 
         FmtDerive.tryOf(cls)?.let { return it }
 
         error(
             "No Parse for $type. Built-ins: primitives, Word/Line/Rest/Digits/Bits, " +
-                "Board/Grid<Char>, List/Set/Array, Pair/Triple, Lines/Blocks/Sep. " +
-                "Data classes need Parse.fmt / @Fmt (layer 1). " +
+                "Board, MapGrid<Char>, List/Set/Array, Pair/Triple, Lines/Blocks. " +
+                "There is no Parse<String> (use Word/Line/Rest) and no Parse<A?>. " +
+                "Data classes need Parse.fmt / @Fmt (layer 2). " +
                 "Or Parse.register<T>(…)."
         )
     }
@@ -150,32 +172,50 @@ internal object Layer0 {
             cls == HashSet::class || cls == LinkedHashSet::class ||
             cls.isSubclassOf(Set::class)
 
-    private fun intListFromLadder(): Parse<List<Int>> = typedListFromLadder(Parse.int)
-
-    private fun longListFromLadder(): Parse<List<Long>> = typedListFromLadder(Parse.long)
-
-    private fun <A> typedListFromLadder(p: Parse<A>): Parse<List<A>> =
+    internal fun <A> typedListFromLadder(p: Parse<A>): Parse<List<A>> =
         object : Parse<List<A>> {
             override fun parseFrom(c: Cursor): Parsed<List<A>> {
-                val s = c.takeRest()
-                if (s.trim().isEmpty()) return Parsed.ok(emptyList())
-                val sep = Parse.chooseSeparator(s)
-                val chunks = Parse.splitByChosen(s, sep)
-                return sequenceParsed(
-                    chunks.mapIndexed { i, chunk ->
-                        when (val r = p.parse(chunk)) {
-                            is Parsed.Ok -> r
-                            is Parsed.Err -> Parsed.err(r.error.inField("[$i]"))
+                val start = c.absolutePos
+                val end = c.limit
+                val coreEnd = Sep.stripTrailingLFs(c.origin, start, end)
+                if (coreEnd == start) {
+                    c.advanceToEnd()
+                    return Parsed.ok(emptyList())
+                }
+                val sep = Sep.choose(c.origin, start, coreEnd)
+                val parsed = when (sep) {
+                    Sep.Glued -> {
+                        val sub = Cursor(c.origin, start, coreEnd)
+                        when (val g = Parse.glued(p).parseFrom(sub)) {
+                            is Parsed.Err -> {
+                                val e = if (g.error.committed || sub.absolutePos > start) {
+                                    g.error.asCommitted()
+                                } else g.error
+                                Parsed.err(e)
+                            }
+                            is Parsed.Ok -> when (val end = sub.expectEndExact()) {
+                                is Parsed.Err -> Parsed.err(end.error.asCommitted())
+                                is Parsed.Ok -> g
+                            }
                         }
                     }
-                )
-            }
-
-            override fun render(a: List<A>): String {
-                val sep =
-                    if (a.any { x -> p.render(x).contains('\n') }) "\n\n"
-                    else "\n"
-                return a.joinToString(sep) { p.render(it) }
+                    else -> {
+                        val ranges = Sep.splitRanges(c.origin, start, coreEnd, sep)
+                        when (val collected = Parse.collectWindows(c.origin, ranges, p) { i -> "[$i]" }) {
+                            is Parsed.Ok -> collected
+                            is Parsed.Err -> Parsed.err(collected.error.asCommitted())
+                        }
+                    }
+                }
+                return when (parsed) {
+                    is Parsed.Ok -> {
+                        c.advanceToEnd()
+                        parsed
+                    }
+                    is Parsed.Err -> Parsed.err(
+                        parsed.error.withMessage("${parsed.error.message}; ${Parse.ladderHint(sep)}")
+                    )
+                }
             }
         }
 
@@ -185,32 +225,25 @@ internal object Layer0 {
         object : Parse<Pair<Any?, Any?>> {
             override fun parseFrom(c: Cursor): Parsed<Pair<Any?, Any?>> =
                 pa.parseFrom(c).flatMap { a ->
-                    c.expectWs().flatMap {
+                    c.expectHSpace().flatMap {
                         pb.parseFrom(c).map { b -> a to b }
                     }
                 }
-            override fun render(a: Pair<Any?, Any?>): String =
-                "${renderVal(pa, a.first)} ${renderVal(pb, a.second)}"
         }
 
     private fun product3(pa: Parse<Any?>, pb: Parse<Any?>, pc: Parse<Any?>): Parse<Triple<Any?, Any?, Any?>> =
         object : Parse<Triple<Any?, Any?, Any?>> {
             override fun parseFrom(c: Cursor): Parsed<Triple<Any?, Any?, Any?>> =
                 pa.parseFrom(c).flatMap { a ->
-                    c.expectWs().flatMap {
+                    c.expectHSpace().flatMap {
                         pb.parseFrom(c).flatMap { b ->
-                            c.expectWs().flatMap {
+                            c.expectHSpace().flatMap {
                                 pc.parseFrom(c).map { c0 -> Triple(a, b, c0) }
                             }
                         }
                     }
                 }
-            override fun render(a: Triple<Any?, Any?, Any?>): String =
-                "${renderVal(pa, a.first)} ${renderVal(pb, a.second)} ${renderVal(pc, a.third)}"
         }
-
-    private fun renderVal(p: Parse<Any?>, v: Any?): String =
-        if (v == null) "" else p.render(v)
 
     private fun toTypedArray(list: List<Any?>, elemClass: KClass<*>): Array<*> {
         val jvm = elemClass.javaObjectType
@@ -225,14 +258,15 @@ internal object Layer0 {
         val name = typeName(type)
         when {
             type.isMarkedNullable -> {
-                sb.appendLine("$pad$name?")
-                explainInto(type.withNullability(false), sample, depth + 1, sb)
+                sb.appendLine("$pad$name? — no Parse<A?>; use .opt")
             }
             cls != null && isList(cls) -> {
-                val sep = Parse.chooseSeparator(sample)
                 sb.appendLine("$pad$name — ${Parse.explainSeparator(sample)}")
                 val child = type.arguments.firstOrNull()?.type
-                val chunk = Parse.splitByChosen(sample, sep).firstOrNull()
+                val core = Sep.stripTrailingLFs(Cursor.normalizeNewlines(sample))
+                val sep = Sep.choose(core)
+                val chunk = Sep.splitRanges(core, 0, core.length, sep).firstOrNull()
+                    ?.let { (lo, hi) -> core.substring(lo, hi) }
                 if (child != null && chunk != null) explainInto(child, chunk, depth + 1, sb)
             }
             cls != null && isSet(cls) -> {
@@ -240,9 +274,8 @@ internal object Layer0 {
             }
             cls == Lines::class -> sb.appendLine("$pad$name — forced lines")
             cls == Blocks::class -> sb.appendLine("$pad$name — forced blocks")
-            cls == Sep::class -> sb.appendLine("$pad$name — forced comma")
-            cls == Pair::class -> sb.appendLine("$pad$name — whitespace product")
-            cls == Triple::class -> sb.appendLine("$pad$name — whitespace product")
+            cls == Pair::class -> sb.appendLine("$pad$name — horizontal-whitespace product")
+            cls == Triple::class -> sb.appendLine("$pad$name — horizontal-whitespace product")
             else -> sb.appendLine("$pad$name")
         }
     }
@@ -254,7 +287,7 @@ internal object Layer0 {
     }
 }
 
-/** Type-driven parse (layer 0). */
+/** Type-driven parse (layer 1). */
 inline fun <reified T> String.parse(): T = Parse.of<T>().parse(this).getOrThrow()
 
 /** Type-driven parse returning [Parsed]. */

@@ -10,7 +10,7 @@ class AocParseLayer0Test {
     @Test
     fun `List Int lines 2019-01`() {
         assertEquals(listOf(12, 14, 1969), "12\n14\n1969".parse<List<Int>>())
-        assertTrue(Parse.explain<List<Int>>("12\n14").contains("lines"))
+        assertTrue(Parse.explain<List<Int>>("12\n14").contains("line"))
     }
 
     @Test
@@ -18,7 +18,7 @@ class AocParseLayer0Test {
         assertEquals(listOf(1, 9, 10, 3, 2, 3, 11, 0), "1,9,10,3,2,3,11,0".parse<List<Int>>())
         assertEquals(listOf(1, 2, 3), "1,2,3".parse<Array<Int>>().toList())
         assertEquals(intArrayOf(1, 2, 3).toList(), "1,2,3".parse<IntArray>().toList())
-        assertTrue(Parse.explain<List<Int>>("1,2,3").contains("comma"))
+        assertTrue(Parse.explain<List<Int>>("1,2,3").contains("\",\""))
     }
 
     @Test
@@ -28,9 +28,17 @@ class AocParseLayer0Test {
     }
 
     @Test
+    fun `trailing newline does not mask comma or whitespace`() {
+        assertEquals(listOf(1, 2, 3), "1,2,3\n".parse<List<Int>>())
+        assertEquals(listOf(1, 2, 3), "1,2,3\r\n".parse<List<Int>>())
+        assertEquals(listOf(10, 20, 30), "10 20 30\n".parse<List<Int>>())
+        assertEquals(listOf(12, 14), "12\n14\n".parse<List<Int>>())
+    }
+
+    @Test
     fun `whitespace list when no comma or newline`() {
         assertEquals(listOf(10, 20, 30), "10 20 30".parse<List<Int>>())
-        assertTrue(Parse.explain<List<Int>>("10 20 30").contains("whitespace"))
+        assertTrue(Parse.explain<List<Int>>("10 20 30").contains("hws"))
     }
 
     @Test
@@ -61,9 +69,8 @@ class AocParseLayer0Test {
     }
 
     @Test
-    fun `Lines and Sep wrappers force the break`() {
+    fun `Lines and Blocks wrappers force the break`() {
         assertEquals(listOf(1, 2, 3), "1\n2\n3".parse<Lines<Int>>().toList())
-        assertEquals(listOf(1, 2, 3), "1,2,3".parse<Sep<Int>>().toList())
         val blocks = "1\n2\n\n3\n4".parse<Blocks<List<Int>>>()
         assertEquals(listOf(listOf(1, 2), listOf(3, 4)), blocks.toList())
     }
@@ -79,21 +86,24 @@ class AocParseLayer0Test {
     }
 
     @Test
-    fun `nullable Int`() {
-        assertEquals(null, "".parse<Int?>())
-        assertEquals(9, "9".parse<Int?>())
-    }
-
-    @Test
     fun `empty list`() {
         assertEquals(emptyList(), "".parse<List<Int>>())
-        assertEquals(emptyList(), "   ".parse<List<Int>>())
     }
 
     @Test
-    fun `String is still a word in of`() {
-        assertEquals("hello", "hello".parse<String>())
-        assertTrue("hello world".parseOrError<String>().isErr)
+    fun `double comma is not a missing int`() {
+        val err = "1,,2".parseOrError<List<Int>>()
+        assertTrue(err.isErr, err.toString())
+        val text = err.errorOrNull()!!.toString()
+        assertTrue(text.contains("^"), text)
+    }
+
+    @Test
+    fun `no Parse String use Word Line Rest`() {
+        val err = assertFailsWith<IllegalStateException> { "hello".parse<String>() }
+        assertTrue(err.message!!.contains("No Parse"), err.message)
+        assertEquals("hello", "hello".parse<Word>().value)
+        assertTrue("hello world".parseOrError<Word>().isErr)
         assertEquals("hello world", "hello world".parse<Rest>().value)
     }
 
@@ -107,12 +117,18 @@ class AocParseLayer0Test {
     @Test
     fun `register custom type`() {
         data class Tag(val s: String)
-        Parse.register(Parse.word.map({ Tag(it.value) }, { Word(it.s) }))
+        Parse.register(Parse.word.map { Tag(it.value) })
         assertEquals(Tag("COM"), "COM".parse<Tag>())
     }
 
     @Test
     fun `of parseAll via Parse of`() {
         assertEquals(listOf(12, 14), Parse.of<List<Int>>().parse("12\n14").getOrThrow())
+    }
+
+    @Test
+    fun `nullable type is not auto derived`() {
+        val err = assertFailsWith<IllegalStateException> { "".parse<Int?>() }
+        assertTrue(err.message!!.contains("Parse<A?>") || err.message!!.contains("No Parse"), err.message)
     }
 }

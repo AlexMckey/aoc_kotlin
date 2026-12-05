@@ -1,13 +1,12 @@
 package year2024.day04
 
-import aocparse.parse
 import grid.Board
 import puzzle.core.*
 import puzzle.runner.DayRunner
 import pos.Dirs
 import year2024.DayOf2024
 
-object Day04 : DayOf2024(4, "Ceres Search") {
+object Day04 : DayOf2024<Board>(4, "Ceres Search") {
 
     override val expected = ExpectedResult(2549, 2003)
 
@@ -31,8 +30,8 @@ object Day04 : DayOf2024(4, "Ceres Search") {
         )
     )
 
-    override fun part1(input: String): Any? {
-        val g = input.parse<Board>()
+    override fun part1(input: Board): Any? {
+        val g = input
         return g.filter { ch: Char -> ch == 'X' }
             .allPos
             .sumOf { p -> Dirs.All
@@ -41,8 +40,8 @@ object Day04 : DayOf2024(4, "Ceres Search") {
                     .joinToString("") == "XMAS" } }
     }
 
-    override fun part2(input: String): Any? {
-        val g = input.parse<Board>()
+    override fun part2(input: Board): Any? {
+        val g = input
         val pat = listOf("MSSM", "SMMS", "MMSS", "SSMM")
         return g.filter { ch: Char -> ch == 'A' }
             .allPos

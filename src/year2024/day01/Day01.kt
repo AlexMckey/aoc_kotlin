@@ -1,15 +1,12 @@
 package year2024.day01
 
-import aocparse.parse
 import puzzle.core.*
 import puzzle.runner.DayRunner
-import parser.strings.allInts
 import exts.groupCount
-import exts.pair
 import year2024.DayOf2024
 import kotlin.math.absoluteValue
 
-object Day01 : DayOf2024( 1, "Historian Hysteria") {
+object Day01 : DayOf2024<List<Pair<Int, Int>>>(1, "Historian Hysteria") {
 
     override val expected = ExpectedResult(1151792, 21790168)
 
@@ -29,14 +26,14 @@ object Day01 : DayOf2024( 1, "Historian Hysteria") {
         )
     )
 
-    override fun part1(input: String): Any? {
-        val (ids1, ids2) = input.parse<List<Pair<Int, Int>>>().unzip()
+    override fun part1(input: List<Pair<Int, Int>>): Any? {
+        val (ids1, ids2) = input.unzip()
         return ids1.sorted().zip(ids2.sorted())
             .sumOf { (a, b) -> (a - b).absoluteValue }
     }
 
-    override fun part2(input: String): Any? {
-        val (ids1, ids2) = input.parse<List<Pair<Int, Int>>>().unzip()
+    override fun part2(input: List<Pair<Int, Int>>): Any? {
+        val (ids1, ids2) = input.unzip()
         val ids2Cnt = ids2.groupCount()
         return ids1.sumOf { it * ids2Cnt.getOrDefault(it, 0) }
     }

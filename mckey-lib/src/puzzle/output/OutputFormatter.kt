@@ -1,9 +1,11 @@
 package puzzle.output
 
 import console.*
-import puzzle.core.*
+import puzzle.core.PartResult
+import puzzle.core.RunResult
+import puzzle.core.SolError
+import puzzle.core.Status
 import puzzle.util.*
-import java.util.Locale
 
 object OutputFormatter {
 
@@ -39,8 +41,12 @@ object OutputFormatter {
             val title = day.title
 
             val allCorrect = result.realResults.all { it.status == Status.VERIFIED }
-            val totalTime = result.loadMeasurement.timeMs + result.realResults.sumOf { it.timeMs }
-            val totalMemory = result.loadMeasurement.memoryMB + result.realResults.sumOf { it.memoryMB }
+            val totalTime = result.loadMeasurement.timeMs +
+                result.parseMeasurement.timeMs +
+                result.realResults.sumOf { it.timeMs }
+            val totalMemory = result.loadMeasurement.memoryMB +
+                result.parseMeasurement.memoryMB +
+                result.realResults.sumOf { it.memoryMB }
 
             val part1 = result.realResults.getOrNull(0)
             val part2 = result.realResults.getOrNull(1)
@@ -100,6 +106,7 @@ object OutputFormatter {
             )
 
             println("     " + "Load  :".purple + " " + formatPerformance(result.loadMeasurement.timeMs, result.loadMeasurement.memoryMB))
+            println("     " + "Parse :".purple + " " + formatPerformance(result.parseMeasurement.timeMs, result.parseMeasurement.memoryMB))
 
             for (partResult in result.realResults) {
                 printRealPart(partResult)
@@ -127,7 +134,6 @@ object OutputFormatter {
             val errorMsg = when (val e = part.error) {
                 is SolError.Timeout -> "Timeout after ${e.ms}ms"
                 is SolError.RuntimeError -> e.exception.message ?: e.exception::class.simpleName ?: "Unknown error"
-                null -> "Unknown error"
             }
             println("        " + "error: $errorMsg".red.bold)
         }

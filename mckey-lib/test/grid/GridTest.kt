@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 
 class GridTest {
 
-    private fun <A> gridOf(width: Int, height: Int, vararg entries: Pair<PosXY, A>): Grid<A> =
+    private fun <A> gridOf(width: Int, height: Int, vararg entries: Pair<PosXY, A>): MapGrid<A> =
         MapGrid.of(width, height, *entries)
 
     // ==================== get / set ====================

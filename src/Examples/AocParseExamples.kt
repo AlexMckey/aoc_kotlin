@@ -2,39 +2,39 @@ package examples
 
 import aocparse.*
 import grid.Board
-import grid.Grid
+import grid.MapGrid
 import pos.Dir
 import pos.Dirs
 import pos.PosXY
 
 /**
- * AocParse (package `aocparse`) — RFC §8 cases in the Scala-aligned syntax.
- * Layer 0: `input.parse<T>()`. Layer 1: `@Fmt("{field}")` / `{field:sep}`.
+ * AocParse (package `aocparse`) — RFC cases in the Scala-aligned syntax.
+ * Layer 1: `input.parse<T>()`. Layer 2: `@Fmt("{field}")` / `{field:spec}`.
  */
 fun aocParseExamples() {
-    // 8.1 — 2019/01 lines of ints
+    // 2019/01 lines of ints
     "12\n14\n1969".parse<List<Int>>()
 
-    // 8.2 — 2019/02 comma tape
+    // 2019/02 comma tape
     "1,9,10,3,2,3,11,0".parse<List<Int>>()
     "1,2,3".parse<IntArray>()
 
-    // 8.3 — 2019/03 wires (enum by name + glued {dir}{len})
+    // 2019/03 wires (`Dir` is one character, so `{dir}{len}` reads `R8`)
     "R8,U5,L5,D3".parse(Parse.of<Move>().sepBy(","))
 
-    // 8.4 — range
+    // range
     "10-25".parse<IdRange>()
 
-    // 8.5 — orbits; `)` is a literal, not a regex
+    // orbits; `)` is a literal, not a regex
     "COM)B".parse<Orbit>()
 
-    // 8.7 — 2023/02 Cube Conundrum
+    // 2023/02 Cube Conundrum
     "Game 1: 3 blue, 4 red; 1 red, 2 green, 6 blue".parse<Game>()
 
-    // 8.8 — 2023/04 scratchcards (`~` eats padding)
+    // 2023/04 scratchcards (`~` eats padding)
     "Card  1: 41 48 83 86 17 | 83 86  6 31 17  9 48 53".parse<Card>()
 
-    // 8.9 — 2023/05 almanac header + maps
+    // 2023/05 almanac header + maps
     """
         |seeds: 79 14 55 13
         |
@@ -43,10 +43,10 @@ fun aocParseExamples() {
         |52 50 48
     """.trimMargin().parse<Almanac>()
 
-    // 8.10 — 2024/01 two columns
+    // 2024/01 two columns
     "3   4\n4   3\n2   5".parse<List<Pair<Int, Int>>>()
 
-    // 8.11 — 2024/05 print queue (also year2024.day05)
+    // 2024/05 print queue (also year2024.day05)
     """
         |47|53
         |97|13
@@ -55,21 +55,21 @@ fun aocParseExamples() {
         |97,61,53,29,13
     """.trimMargin().parse<PrintQueue>()
 
-    // 8.12 — 2024/13 `{_}` eats `+` / `=`
+    // 2024/13 — `+` / `=` are literals in the template
     "X+123, Y=456".parse<ClawPos>()
 
-    // 8.13 — 2025/03a digit banks
+    // 2025/03a digit banks
     "987\n654".parse<List<Digits>>()
 
-    // 8.14 — ranges then ids
+    // ranges then ids
     "10-25\n1-3\n\n100\n200".parse<RangesAndIds>()
 
-    // 8.15 — bits + nested collections
+    // bits + nested collections
     "[.#.] 1,2 3,4 {9,8}".parse<Machine>()
 
-    // Grid — whole fragment → Board (also parse<Grid<Char>>())
+    // Grid — whole fragment → Board / MapGrid<Char>
     "##.\n.#.".parse<Board>()
-    "##.\n.#.".parse<Grid<Char>>()
+    "##.\n.#.".parse<MapGrid<Char>>()
     """
         |##.
         |.#.
@@ -79,14 +79,19 @@ fun aocParseExamples() {
 
     // PosXY is not in of<> (Dir is the same type). Explicit combinator:
     Parse.pos.parse("3,4")
+    Parse.pos.parse("3 4")
+    Parse.pos.parse("3;4")
+    Parse.pos.parse("(3,4)")
+
+    Parse.int.csv().parse("1, 2, 3")
+    Parse.regex("[0-9a-fA-F]+".toRegex(), "hex").parse("dead")
+    Parse.int.sepBy(",").attempt().opt().parseFrom(Cursor("1,x"))
 }
 
 // --- types for the examples ------------------------------------------------
 
-enum class StepDir { U, D, L, R }
-
 @Fmt("{dir}{len}")
-data class Move(val dir: StepDir, val len: Int)
+data class Move(val dir: Dir, val len: Int)
 
 @Fmt("{from}-{to}")
 data class IdRange(val from: Int, val to: Int)
@@ -103,36 +108,35 @@ data class Round(val cubes: List<Cube>)
 @Fmt("Game {id}: {rounds:; }")
 data class Game(val id: Int, val rounds: List<Round>)
 
-@Fmt("Card ~{id}: {win: } | {you: }")
+@Fmt("Card ~{id}: {win:hws} | {you:hws}")
 data class Card(val id: Int, val win: List<Int>, val you: List<Int>)
 
 @Fmt("{dst} {src} {len}")
 data class MapRecord(val dst: Long, val src: Long, val len: Long)
 
-@Fmt("{from}-to-{to} map:\n{maps:\n}")
+@Fmt("{from}-to-{to} map:\n{maps:line}")
 data class DecodeMap(val from: Word, val to: Word, val maps: List<MapRecord>)
 
-@Fmt("seeds: {seeds: }\n\n{maps:\n\n}")
+@Fmt("seeds: {seeds:hws}\n\n{maps:blocks}")
 data class Almanac(val seeds: List<Long>, val maps: List<DecodeMap>)
 
 @Fmt("{before}|{after}")
 data class Rule(val before: Int, val after: Int)
 
-@Fmt("{rules:\n}\n\n{prints:\n}")
+@Fmt("{rules:line}\n\n{prints:line}")
 data class PrintQueue(val rules: Set<Rule>, val prints: List<List<Int>>)
 
-@Fmt("X{_}{x}, Y{_}{y}")
+@Fmt("X+{x}, Y={y}")
 data class ClawPos(val x: Long, val y: Long)
 
-@Fmt("{ranges:\n}\n\n{ids:\n}")
+@Fmt("{ranges:line}\n\n{ids:line}")
 data class RangesAndIds(val ranges: List<IdRange>, val ids: List<Long>)
 
-@Fmt("[{lights}] {buttons: } {{{jolt:,}}}")
+@Fmt("[{lights}] {buttons:hws} {{{jolt:,}}}")
 data class Machine(val lights: Bits, val buttons: List<List<Int>>, val jolt: List<Int>)
 
-@Fmt("{board}\n\n{path#dirs}")
+@Fmt("{board}\n\n{path:glued}")
 data class Maze(val board: Board, val path: List<Dir>)
 
-// unused in parse, kept so the file documents Dir vs enum StepDir
 @Suppress("unused")
 private val gridDirExample: Dir = Dirs.E

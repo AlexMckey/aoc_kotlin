@@ -1,28 +1,34 @@
 package grid
 
+import common.Neighbors
 import pos.Box
+import pos.Dirs
 import pos.PosXY
 import pos.boundingBox
 
 class MapGrid<A>(
     private val data: Map<PosXY, A>,
-    override val gridBox: Box,
-    override val cellDefault: A? = null,
-) : Grid<A> {
+    val gridBox: Box,
+    val cellDefault: A? = null,
+) {
+    val width: Int get() = gridBox.width.coerceAtLeast(0)
+    val height: Int get() = gridBox.height.coerceAtLeast(0)
 
-    override val width: Int get() = gridBox.width.coerceAtLeast(0)
-    override val height: Int get() = gridBox.height.coerceAtLeast(0)
+    fun rawGet(x: Int, y: Int): A? = data[PosXY(x, y)]
 
-    override fun rawGet(x: Int, y: Int): A? = data[PosXY(x, y)]
-
-    override fun rawSet(x: Int, y: Int, value: A): Grid<A> =
+    fun rawSet(x: Int, y: Int, value: A): MapGrid<A> =
         set(PosXY(x, y), value)
 
-    override fun rawContains(x: Int, y: Int): Boolean =
+    fun rawContains(x: Int, y: Int): Boolean =
         data.containsKey(PosXY(x, y))
 
+    operator fun get(p: PosXY): A? =
+        if (rawContains(p.x, p.y)) data[p] else cellDefault
+
+    operator fun get(x: Int, y: Int): A? = get(PosXY(x, y))
+
     /** Insert / update at [p]; expands [gridBox] in any direction (including negative). */
-    override fun set(p: PosXY, value: A): Grid<A> {
+    fun set(p: PosXY, value: A): MapGrid<A> {
         val newMap = LinkedHashMap(data)
         newMap[p] = value
         val newBox = if (data.isEmpty() && (gridBox.width <= 0 || gridBox.height <= 0)) Box(p, p)
@@ -30,19 +36,33 @@ class MapGrid<A>(
         return MapGrid(newMap, newBox, cellDefault)
     }
 
-    override fun <B> map(f: (A) -> B): Grid<B> {
+    fun containsPos(p: PosXY): Boolean = data.containsKey(p)
+
+    operator fun contains(p: PosXY): Boolean = containsPos(p)
+
+    fun getOrElse(p: PosXY, default: A): A = get(p) ?: default
+
+    fun isEqAt(p: PosXY, value: A): Boolean =
+        rawContains(p.x, p.y) && data[p] == value
+
+    val allPos: List<PosXY> get() = data.keys.toList()
+
+    fun sequence(): Sequence<Pair<PosXY, A>> =
+        data.asSequence().map { it.key to it.value }
+
+    fun <B> map(f: (A) -> B): MapGrid<B> {
         val newMap = LinkedHashMap<PosXY, B>()
         for ((pos, value) in data) newMap[pos] = f(value)
         return MapGrid(newMap, gridBox, cellDefault?.let(f))
     }
 
-    override fun <B> mapWithPos(f: (PosXY, A) -> B): Grid<B> {
+    fun <B> mapWithPos(f: (PosXY, A) -> B): MapGrid<B> {
         val newMap = LinkedHashMap<PosXY, B>()
         for ((pos, value) in data) newMap[pos] = f(pos, value)
         return MapGrid(newMap, gridBox)
     }
 
-    override fun transpose(): MapGrid<A> {
+    fun transpose(): MapGrid<A> {
         val newData = data.entries.associate { (pos, value) -> PosXY(pos.y, pos.x) to value }
         val newBox = Box(
             PosXY(gridBox.lb.y, gridBox.lb.x),
@@ -51,36 +71,61 @@ class MapGrid<A>(
         return MapGrid(newData, newBox, cellDefault)
     }
 
-    override val allPos: List<PosXY>
-        get() = data.keys.toList()
-
-    override fun sequence(): Sequence<Pair<PosXY, A>> =
-        data.asSequence().map { it.key to it.value }
-
-    override fun countOf(pred: (A) -> Boolean): Int =
+    fun countOf(pred: (A) -> Boolean): Int =
         data.values.count(pred)
 
-    override fun posOf(pred: (A) -> Boolean): PosXY? {
+    fun posOf(pred: (A) -> Boolean): PosXY? {
         for ((pos, value) in data) if (pred(value)) return pos
         return null
     }
 
-    override fun allPosOf(pred: (A) -> Boolean): List<PosXY> =
+    fun posOf(value: A): PosXY? = posOf { it == value }
+
+    fun allPosOf(pred: (A) -> Boolean): List<PosXY> =
         data.filterValues(pred).keys.toList()
 
-    override fun filter(pred: (A) -> Boolean): MapGrid<A> =
+    fun allPosOf(value: A): List<PosXY> = allPosOf { it == value }
+
+    fun filter(pred: (A) -> Boolean): MapGrid<A> =
         MapGrid(data.filterValues(pred), gridBox, cellDefault)
 
-    override fun filterWithPos(pred: (PosXY, A) -> Boolean): MapGrid<A> =
+    fun filterWithPos(pred: (PosXY, A) -> Boolean): MapGrid<A> =
         MapGrid(data.filter { pred(it.key, it.value) }, gridBox, cellDefault)
 
     val size: Int get() = data.size
 
     fun isEmpty(): Boolean = data.isEmpty()
 
-    /** Copy with a different default for missing cells. */
     fun withDefault(default: A?): MapGrid<A> =
         MapGrid(data, gridBox, default)
+
+    fun near(
+        dirs: List<PosXY> = Dirs.Axis,
+        f: (MapGrid<A>, PosXY, PosXY) -> Boolean = { _, _, _ -> true },
+    ): Neighbors<PosXY> = { p ->
+        dirs.map { p + it }.filter { containsPos(it) }.filter { f(this, p, it) }
+    }
+
+    fun neighbors(
+        p: PosXY,
+        dirs: List<PosXY> = Dirs.Axis,
+        f: (MapGrid<A>, PosXY, PosXY) -> Boolean = { _, _, _ -> true },
+    ): List<PosXY> = near(dirs, f)(p)
+
+    fun mkString(
+        firstRow: String = "",
+        rowSep: String = "\n",
+        lastRow: String = "",
+        firstPos: String = "",
+        posSep: String = "",
+        lastPos: String = "",
+        mapf: (A) -> String = { it.toString() },
+    ): String = renderGrid(gridBox, firstRow, rowSep, lastRow, firstPos, posSep, lastPos) { x, y ->
+        val v = get(PosXY(x, y))
+        if (v != null) mapf(v) else " "
+    }
+
+    fun asString(): String = mkString()
 
     override fun toString(): String = mkString()
 
@@ -123,11 +168,6 @@ class MapGrid<A>(
         fun <A> empty(box: Box = boxOf(0, 0)): MapGrid<A> =
             MapGrid(emptyMap(), box)
 
-        /**
-         * Parse a character map into a sparse grid.
-         * Characters in [skip] are not stored (default: only `'.'`).
-         * [gridBox] keeps the full input rectangle (origin 0,0).
-         */
         fun ofChars(
             text: String,
             skip: Set<Char> = setOf('.'),

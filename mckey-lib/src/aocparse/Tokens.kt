@@ -32,7 +32,7 @@ value class Bits(val value: List<Boolean>) {
     override fun toString(): String = value.joinToString("") { if (it) "#" else "." }
 }
 
-/** `List<T>` split on `\n`. Use when the separator ladder would pick the wrong break. */
+/** `List<T>` split on `\n` (empty lines dropped). Use when the ladder would pick the wrong break. */
 @JvmInline
 value class Lines<T>(val value: List<T>) {
     fun toList(): List<T> = value
@@ -41,11 +41,5 @@ value class Lines<T>(val value: List<T>) {
 /** `List<T>` split on blank lines (`\n\n`). */
 @JvmInline
 value class Blocks<T>(val value: List<T>) {
-    fun toList(): List<T> = value
-}
-
-/** `List<T>` split on `,`. Custom separators: [Parse.sepBy]. */
-@JvmInline
-value class Sep<T>(val value: List<T>) {
     fun toList(): List<T> = value
 }

@@ -1,5 +1,10 @@
 # Parser packages
 
+> **Deprecated (soft).** For new code use [`aocparse`](../aocparse/README.md) — the
+> recommended structural parsing framework (type-driven `input.parse<T>()`, `@Fmt`
+> templates). The `parser.*` packages stay for the archived
+> `old_year2024` solutions and simple one-off helpers; no new development.
+
 Declarative and ergonomic string parsing for Advent of Code.
 
 | Package | Role |

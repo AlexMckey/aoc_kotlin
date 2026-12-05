@@ -1,3 +1,2 @@
 modules:
-  - ./aoc-parse-ksp
   - ./mckey-lib

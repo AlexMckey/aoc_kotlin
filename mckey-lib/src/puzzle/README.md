@@ -12,7 +12,7 @@ package year2024.day01
 import puzzle.core.*
 import puzzle.runner.DayRunner
 
-object Day01 : Day(2024, 1, "Historian Hysteria") {
+object Day01 : Day<List<Pair<Int, Int>>>(2024, 1, "Historian Hysteria") {
     
     // Ожидаемые результаты для реальных данных (опционально)
     override val expected = ExpectedResult(1151792, 21790168)
@@ -34,13 +34,9 @@ object Day01 : Day(2024, 1, "Historian Hysteria") {
         )
     )
     
-    // Решения — парсинг через parser.* / grid.*, не методы Day
-    override fun part1(input: String): Any? {
-        // val nums = input.ints(); val board = input.asBoard()
-        return TODO()
-    }
-    
-    override fun part2(input: String): Any? = TODO()
+    override fun parse(raw: String) = raw.parse<List<Pair<Int, Int>>>()
+    override fun part1(input: List<Pair<Int, Int>>): Any? = TODO()
+    override fun part2(input: List<Pair<Int, Int>>): Any? = TODO()
 }
 
 fun main() = DayRunner.runAndPrint(Day01)
@@ -78,7 +74,7 @@ import puzzle.core.Day
 import puzzle.runner.YearRunner
 
 object Year2024 {
-    val days: List<Day> = listOf(
+    val days: List<Day<*>> = listOf(
         Day01, Day02, Day03, /* ... */ Day25
     )
 }
@@ -110,36 +106,34 @@ Status    : [V] All tests passed
 
 ```kotlin
 // Основное решение
-object Day06 : Day(2024, 6, "Guard Gallivant") {
-    override fun part1(input: String): Any? = ...
-    override fun part2(input: String): Any? = ...
+object Day06 : Day<Board>(2024, 6, "Guard Gallivant") {
+    override fun parse(raw: String): Board = raw.asBoard()
+    override fun part1(input: Board): Any? = ...
+    override fun part2(input: Board): Any? = ...
 }
 
 // Альтернативное решение
-object Day06Alt : Day(2024, 6, "Guard Gallivant", alt = "alt") {
-    override fun part1(input: String): Any? = ...
-    override fun part2(input: String): Any? = ...
+object Day06Alt : Day<Board>(2024, 6, "Guard Gallivant", alt = "alt") {
+    override fun parse(raw: String): Board = raw.asBoard()
+    override fun part1(input: Board): Any? = ...
+    override fun part2(input: Board): Any? = ...
 }
 ```
 
 ## Парсинг входа
 
-Класс `Day` **не** содержит helper-методов (`lines` / `ints` / `board` / …).
-Используйте пакеты библиотеки:
+Парсинг — в `parse(raw)`, не в частях. Раннер вызывает его один раз на каждый кусок текста.
+
+Дефолт: `raw.parse<I>()` (`Parse.of<I>()`). Для `@Fmt` / `Board` / `List<Int>` override не нужен.
 
 ```kotlin
-import parser.strings.*
-import grid.*
-
-override fun part1(input: String): Any? {
-    val lines = input.asLines()           // List<String>
-    val numbers = input.ints()            // List<Int>
-    val board = input.asBoard()           // Board (dense char)
-    val sparse = input.asMapGrid()        // MapGrid, skip '.'
-    val blocks = input.split("\n\n")      // блоки
-    return ...
+object Day05 : DayOf2024<Day05Input>(5, "Print Queue") {
+    override fun part1(input: Day05Input) = ...
+    override fun part2(input: Day05Input) = ...
 }
 ```
+
+Кастомный парсер — переопределить `parse`. `Day<String>` — **не** весь файл (`parse<String>()` это слово); пиши `parse = { it }`.
 
 См. `parser/README.md` и `grid/README.md`.
 
@@ -214,15 +208,16 @@ fun main() = SomeDay.mainify(Day01)
 
 **Стало (Day):**
 ```kotlin
-object Day01 : Day(2024, 1, "Historian Hysteria") {
+object Day01 : Day<List<Pair<Int, Int>>>(2024, 1, "Historian Hysteria") {
     override val expected = ExpectedResult(1151792, 21790168)
     
     override val tests = listOf(
         Test("Sample", sampleInput, 11, 31)
     )
     
-    override fun part1(input: String): Any? { ... }
-    override fun part2(input: String): Any? { ... }
+    override fun parse(raw: String) = raw.parse<List<Pair<Int, Int>>>()
+    override fun part1(input: List<Pair<Int, Int>>): Any? { ... }
+    override fun part2(input: List<Pair<Int, Int>>): Any? { ... }
 }
 
 fun main() = DayRunner.runAndPrint(Day01)
@@ -230,9 +225,9 @@ fun main() = DayRunner.runAndPrint(Day01)
 
 ### Ключевые изменения
 
-1. `DayOf2024(day, title)` → `Day(year, day, title)`
-2. `first()` / `second()` → `part1(input)` / `part2(input)`
-3. `data` → параметр `input` в методах
+1. `DayOf2024(day, title)` → `Day<I>(year, day, title)`
+2. `first()` / `second()` → `parse` + `part1(input)` / `part2(input)`
+3. `data` → `parse(raw)` один раз, части получают `I`
 4. `SomeDay.mainify()` → `DayRunner.runAndPrint()`
 5. Добавлены `expected` и `tests` для автоматической проверки
 

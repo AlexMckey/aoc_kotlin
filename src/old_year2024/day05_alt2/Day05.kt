@@ -25,7 +25,7 @@ data class DayInput(
  * Validity: every applicable rule must have `before` left of `after` (index map).
  * Part 2: bubble-swap adjacent pages that violate a rule (no full sort/comparator).
  */
-object Day05alt2 : DayOf2024(5, "Print Queue", alt = "idx") {
+object Day05alt2 : DayOf2024<DayInput>(5, "Print Queue", alt = "idx") {
 
     override val expected = ExpectedResult(part1 = 6267, part2 = 5184)
 
@@ -74,7 +74,7 @@ object Day05alt2 : DayOf2024(5, "Print Queue", alt = "idx") {
         build = ::DayInput
     )
 
-    private fun parseInput(input: String): DayInput = input.parse(inputP)
+    override fun parse(raw: String): DayInput = raw.parse(inputP)
 
     private fun isValid(pages: List<Int>, rules: List<Rule>): Boolean {
         val pos = pages.withIndex().associate { (i, v) -> v to i }
@@ -106,13 +106,13 @@ object Day05alt2 : DayOf2024(5, "Print Queue", alt = "idx") {
         return arr
     }
 
-    override fun part1(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part1(input: DayInput): Any? {
+        val (rules, prints) = input
         return prints.filter { isValid(it, rules) }.sumOf { it.middle }
     }
 
-    override fun part2(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part2(input: DayInput): Any? {
+        val (rules, prints) = input
         val ruleSet = rules.map { it.before to it.after }.toSet()
         return prints
             .filterNot { isValid(it, rules) }

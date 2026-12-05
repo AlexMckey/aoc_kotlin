@@ -78,8 +78,8 @@ class BoardTest {
     @Test
     fun `mapChar returns Board`() {
         val g = "abc".asBoard()
-        val mapped = g.mapChar { it }
-        assertTrue(mapped is Board)
+        val mapped: Board = g.mapChar { it }
+        assertEquals("abc", mapped.toString())
     }
 
     // ==================== countChar ====================

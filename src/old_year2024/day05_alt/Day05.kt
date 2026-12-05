@@ -15,7 +15,7 @@ import year2024.DayOf2024
 /**
  * Alt: declarative parser (variant B) + topological sort for page order.
  */
-object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
+object Day05alt : DayOf2024<Pair<List<Pair<Int, Int>>, List<List<Int>>>>(5, "Print Queue", alt = "topo") {
 
     override val expected = ExpectedResult(part1 = 6267, part2 = 5184)
 
@@ -72,8 +72,8 @@ object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
         labels = listOf("rules", "prints")
     ) { rules, prints -> rules to prints }
 
-    private fun parseInput(input: String): Pair<List<Pair<Int, Int>>, List<List<Int>>> =
-        input.parse(inputP)
+    override fun parse(raw: String): Pair<List<Pair<Int, Int>>, List<List<Int>>> =
+        raw.parse(inputP)
 
     /** Only rules whose both pages appear in [pages]; edge before → after. */
     private fun orderPages(pages: List<Int>, rules: List<Pair<Int, Int>>): List<Int> {
@@ -98,13 +98,13 @@ object Day05alt : DayOf2024(5, "Print Queue", alt = "topo") {
         }
     }
 
-    override fun part1(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part1(input: Pair<List<Pair<Int, Int>>, List<List<Int>>>): Any? {
+        val (rules, prints) = input
         return prints.filter { isValid(it, rules) }.sumOf { it.middle }
     }
 
-    override fun part2(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part2(input: Pair<List<Pair<Int, Int>>, List<List<Int>>>): Any? {
+        val (rules, prints) = input
         return prints
             .filterNot { isValid(it, rules) }
             .sumOf { orderPages(it, rules).middle }

@@ -6,39 +6,41 @@ import pos.PosXY
 
 /**
  * Thin mutable char grid for hot in-place updates.
- * Does **not** implement [Grid] (that API is immutable). Convert with [toBoard] / [Board.toMutable].
+ * Flat `CharArray` (`y * width + x`). Convert with [toBoard] / [Board.toMutable].
  */
 class MutableBoard private constructor(
-    private val rows: Array<CharArray>,
+    private val cells: CharArray,
     val width: Int,
     val height: Int,
 ) {
+    private fun idx(x: Int, y: Int): Int = denseIndex(x, y, width)
+
     operator fun get(p: PosXY): Char? =
-        if (p in this) rows[p.y][p.x] else null
+        if (p in this) cells[idx(p.x, p.y)] else null
 
     operator fun get(x: Int, y: Int): Char? =
-        if (contains(x, y)) rows[y][x] else null
+        if (contains(x, y)) cells[idx(x, y)] else null
 
     /** In-place write; no-op outside bounds. */
     operator fun set(p: PosXY, value: Char) {
-        if (p in this) rows[p.y][p.x] = value
+        if (p in this) cells[idx(p.x, p.y)] = value
     }
 
     operator fun set(x: Int, y: Int, value: Char) {
-        if (contains(x, y)) rows[y][x] = value
+        if (contains(x, y)) cells[idx(x, y)] = value
     }
 
     operator fun contains(p: PosXY): Boolean =
         contains(p.x, p.y)
 
     fun contains(x: Int, y: Int): Boolean =
-        x in 0 until width && y in 0 until height
+        denseInBounds(x, y, width, height)
 
     fun getOrElse(p: PosXY, default: Char): Char =
         get(p) ?: default
 
     fun isEqAt(p: PosXY, value: Char): Boolean =
-        p in this && rows[p.y][p.x] == value
+        p in this && cells[idx(p.x, p.y)] == value
 
     fun near(
         dirs: List<PosXY> = Dirs.Axis,
@@ -58,43 +60,40 @@ class MutableBoard private constructor(
     fun posOf(ch: Char): PosXY? {
         for (y in 0 until height)
             for (x in 0 until width)
-                if (rows[y][x] == ch) return PosXY(x, y)
+                if (cells[idx(x, y)] == ch) return PosXY(x, y)
         return null
     }
 
     fun posOf(pred: (Char) -> Boolean): PosXY? {
         for (y in 0 until height)
             for (x in 0 until width)
-                if (pred(rows[y][x])) return PosXY(x, y)
+                if (pred(cells[idx(x, y)])) return PosXY(x, y)
         return null
     }
 
     fun allPosOf(ch: Char): List<PosXY> = buildList {
         for (y in 0 until height)
             for (x in 0 until width)
-                if (rows[y][x] == ch) add(PosXY(x, y))
+                if (cells[idx(x, y)] == ch) add(PosXY(x, y))
     }
 
     fun countChar(ch: Char): Int {
         var n = 0
-        for (y in 0 until height)
-            for (x in 0 until width)
-                if (rows[y][x] == ch) n++
+        for (c in cells) if (c == ch) n++
         return n
     }
 
-    /** Deep copy (independent rows). */
     fun copy(): MutableBoard =
-        MutableBoard(Array(height) { y -> rows[y].copyOf() }, width, height)
+        MutableBoard(cells.copyOf(), width, height)
 
-    /** Freeze into immutable [Board] (copies rows). */
     fun toBoard(): Board =
-        Board(Array(height) { y -> rows[y].copyOf() }, width, height)
+        Board(cells.copyOf(), width, height)
 
     override fun toString(): String = buildString {
         for (y in 0 until height) {
             if (y > 0) append('\n')
-            append(rows[y].concatToString())
+            val start = y * width
+            append(cells.concatToString(start, start + width))
         }
     }
 
@@ -104,23 +103,20 @@ class MutableBoard private constructor(
         fun of(lines: List<String>): MutableBoard {
             val h = lines.size
             val w = lines.firstOrNull()?.length ?: 0
-            val rows = Array(h) { y ->
-                CharArray(w) { x -> if (x < lines[y].length) lines[y][x] else ' ' }
+            val cells = CharArray(w * h)
+            for (y in 0 until h) {
+                val row = lines[y]
+                for (x in 0 until w)
+                    cells[denseIndex(x, y, w)] = if (x < row.length) row[x] else ' '
             }
-            return MutableBoard(rows, w, h)
+            return MutableBoard(cells, w, h)
         }
 
         fun of(width: Int, height: Int, fill: Char = '.'): MutableBoard =
-            MutableBoard(Array(height) { CharArray(width) { fill } }, width, height)
+            MutableBoard(CharArray(width * height) { fill }, width, height)
 
-        fun from(board: Board): MutableBoard {
-            val w = board.width
-            val h = board.height
-            val rows = Array(h) { y ->
-                CharArray(w) { x -> board.rawGet(x, y) ?: ' ' }
-            }
-            return MutableBoard(rows, w, h)
-        }
+        fun from(board: Board): MutableBoard =
+            MutableBoard(board.copyCells(), board.width, board.height)
     }
 }
 

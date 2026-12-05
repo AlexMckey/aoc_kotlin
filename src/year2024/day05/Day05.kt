@@ -1,7 +1,6 @@
 package year2024.day05
 
 import aocparse.Fmt
-import aocparse.parse
 import exts.middle
 import puzzle.core.*
 import puzzle.runner.DayRunner
@@ -10,10 +9,10 @@ import year2024.DayOf2024
 @Fmt("{before}|{after}")
 data class Rule(val before: Int, val after: Int)
 
-@Fmt("{rules:\n}\n\n{prints:\n}")
+@Fmt("{rules:line}\n\n{prints:line}")
 data class Day05Input(val rules: Set<Rule>, val prints: List<List<Int>>)
 
-object Day05 : DayOf2024(5, "Print Queue") {
+object Day05 : DayOf2024<Day05Input>(5, "Print Queue") {
 
     override val expected = ExpectedResult(part1 = 6267, part2 = 5184)
 
@@ -55,8 +54,6 @@ object Day05 : DayOf2024(5, "Print Queue") {
         )
     )
 
-    private fun parseInput(input: String): Day05Input = input.parse()
-
     fun cmpr(rules: Set<Rule>): Comparator<Int> =
         Comparator { i1: Int, i2: Int ->
             when {
@@ -66,15 +63,15 @@ object Day05 : DayOf2024(5, "Print Queue") {
             }
         }
 
-    override fun part1(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part1(input: Day05Input): Any? {
+        val (rules, prints) = input
         return prints
             .filter { it == it.sortedWith(cmpr(rules)) }
             .sumOf { it.middle }
     }
 
-    override fun part2(input: String): Any? {
-        val (rules, prints) = parseInput(input)
+    override fun part2(input: Day05Input): Any? {
+        val (rules, prints) = input
         return prints
             .filter { it != it.sortedWith(cmpr(rules)) }
             .map { it.sortedWith(cmpr(rules)) }

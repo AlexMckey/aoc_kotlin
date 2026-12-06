@@ -51,6 +51,8 @@ data class PosXY(val x: Int = 0, val y: Int = 0) : WithPosXY {
     val rotL: PosXY get() = PosXY(y, -x)
     val rotR: PosXY get() = PosXY(-y, x)
     val flip: PosXY get() = PosXY(-x, -y)
+    val flipX: PosXY get() = PosXY(-x, y)
+    val flipY: PosXY get() = PosXY(x, -y)
 
     fun rotL(cnt: Int): PosXY = when (cnt.wrap(4)) {
         0 -> this
@@ -83,6 +85,12 @@ data class PosXY(val x: Int = 0, val y: Int = 0) : WithPosXY {
             .map(String::toInt)
             .pair
             .let { PosXY(it.first, it.second) }
+
+        val allTransformations: List<(PosXY) -> PosXY>
+            get() {
+                val rots = (0..3).map{ i -> { p: PosXY -> p.rotL(i) }}
+                return rots + rots.map { f -> { p: PosXY -> f(p.flipX) } }
+            }
     }
 }
 

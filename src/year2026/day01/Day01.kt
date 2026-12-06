@@ -8,13 +8,10 @@ import puzzle.runner.DayRunner
 import year2026.DayOf2026
 
 object Day01 : DayOf2026<List<Int>>(1, "Dusty Shed") {
-
     override val expected = ExpectedResult(145_344_468, 11_290_448)
-
     override val tests = listOf(
         Test(
-            "Original Sample",
-            "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76",
+            "Original Sample", "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76",
             186_276,
             193_050
         )

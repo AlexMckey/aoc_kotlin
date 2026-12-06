@@ -29,7 +29,9 @@ object Day06 : DayOf2026<Task>(6, "Obscured Airfield") {
     override val expected = ExpectedResult(1079, "31,40")
 
     override val tests = listOf(
-        Test("Test1", "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 6, "12,22"),
+        Test("Test1",
+            "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n\n1 11,20\n2 10,22\n3 12,20\n7",
+            6, "12,22"),
     )
 
     private data class Graph(
@@ -93,10 +95,10 @@ fun main() { DayRunner.runAndPrint(Day06) }
 //Year 2026 Day 06 : Obscured Airfield
 //=== TEST: Test1 ===
 // [V] Part 1: 6
-// [?] Part 2: unsolved
+// [V] Part 2: 12,22
 //=== Running on Real Data ===
 //Year 2026 Day 06 : Obscured Airfield
-//     Load  : [    9ms |     901KB ]
-//     Parse : [   30ms |    2.85MB ]
-// [V] Part 1: [    6ms |     851KB ] -> 1079
-// [V] Part 2: [    7ms |    1.29MB ] -> 31,40
+//     Load  : [    8ms |     901KB ]
+//     Parse : [   31ms |    2.85MB ]
+// [V] Part 1: [    5ms |     851KB ] -> 1079
+// [V] Part 2: [    6ms |    1.08MB ] -> 31,40

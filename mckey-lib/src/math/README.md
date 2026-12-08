@@ -13,6 +13,8 @@
 | `repeatApply` | Math.kt | apply `f` n times |
 | `pow` / `pow2` | Math.kt | integer power |
 | `extendedGcd` / `modInverse` / `chineseRemainder` | Modular.kt | modular arithmetic / CRT |
+| `Rational` | Rational.kt | exact fraction in lowest terms |
+| `SparseGaussian.solve` | SparseGaussian.kt | sparse exact linear system; `fixed` is a uniquely determined variable |
 | `binSearchFirst` / `Last` / `Min` / `Max` | BinarySearch.kt | monotonic predicate search |
 
 ## Modular / CRT
@@ -59,6 +61,8 @@ gcd(12, 18)
 math/
   Math.kt
   Modular.kt
+  Rational.kt
+  SparseGaussian.kt
   BinarySearch.kt
   README.md
 ```

@@ -59,3 +59,14 @@ object Day08 : DayOf2026<WordPass>(8, "Word Pass") {
 }
 
 fun main() { DayRunner.runAndPrint(Day08) }
+
+//Year 2026 Day 08 : Word Pass
+//=== TEST: Test1 ===
+// [V] Part 1: dceacbed
+// [V] Part 2: edebcaac
+//=== Running on Real Data ===
+//Year 2026 Day 08 : Word Pass
+//     Load  : [    7ms |     901KB ]
+//     Parse : [    1ms |     146KB ]
+// [V] Part 1: [    0ms |     146KB ] -> vvbgdvckbqrdkvcq
+// [V] Part 2: [    0ms |     146KB ] -> cqrkdgbvdgbvcqqb

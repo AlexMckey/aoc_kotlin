@@ -91,3 +91,14 @@ object Day07 : DayOf2026<List<Location>>(7, "Lava Flows") {
 }
 
 fun main() { DayRunner.runAndPrint(Day07) }
+
+//Year 2026 Day 07 : Lava Flows
+//=== TEST: Test1 ===
+// [V] Part 1: 10185,13797
+// [?] Part 2: unsolved
+//=== Running on Real Data ===
+//Year 2026 Day 07 : Lava Flows
+//     Load  : [    7ms |     901KB ]
+//     Parse : [   45ms |    3.15MB ]
+// [V] Part 1: [  166ms |   30.06MB ] -> 10364,15127
+// [V] Part 2: [  132ms |    5.63MB ] -> 17387,11625

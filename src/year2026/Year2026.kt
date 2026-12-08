@@ -12,6 +12,7 @@ import year2026.day05.Day05
 import year2026.day05_alt.Day05alt
 import year2026.day06.Day06
 import year2026.day07.Day07
+import year2026.day08.Day08
 
 abstract class DayOf2026<I>(day: Int, title: String = "", alt: String? = null) :
     Day<I>(2026, day, title, alt)
@@ -24,6 +25,7 @@ private val allDays = listOf<Day<*>>(
     Day05, Day05alt,
     Day06,
     Day07,
+    Day08,
 )
 
 fun main() = runBlocking {

@@ -6,6 +6,7 @@
 |-----|------|------|
 | `gcd` / `lcm` | Math.kt | integers / list lcm |
 | `binomial(n,k)` | Math.kt | C(n,k) |
+| `triangle` / `triangleRoot` | Math.kt | k-th triangular number and its inverse |
 | `wrap` | Math.kt | positive modulo |
 | `ceilDiv` | Math.kt | ceiling division (positive divisor) |
 | `absDiff` / `digitCount` | Math.kt | |x−y|, decimal digits |

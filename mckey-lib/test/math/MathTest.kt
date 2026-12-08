@@ -281,4 +281,34 @@ class MathTest {
     fun `lcm List coprime`() {
         assertEquals(210L, lcm(listOf(2, 3, 5, 7)))
     }
+
+    // ==================== triangle ====================
+    @Test
+    fun `triangle and triangleRoot`() {
+        assertEquals(0L, triangle(0))
+        assertEquals(1L, triangle(1))
+        assertEquals(3L, triangle(2))
+        assertEquals(55L, triangle(10))
+        assertEquals(9223372034707292160L, triangle(4294967295L))
+        assertFailsWith<ArithmeticException> { triangle(4294967296L) }
+        assertFailsWith<IllegalArgumentException> { triangle(-1) }
+
+        assertEquals(0L, triangleRoot(0))
+        assertEquals(1L, triangleRoot(1))
+        assertEquals(1L, triangleRoot(2))
+        assertEquals(2L, triangleRoot(3))
+        assertEquals(9L, triangleRoot(54))
+        assertEquals(10L, triangleRoot(55))
+        assertEquals(4294967295L, triangleRoot(Long.MAX_VALUE))
+        assertFailsWith<IllegalArgumentException> { triangleRoot(-1) }
+
+        for (k in listOf(1L, 2L, 8L, 14_142_135L, 50_000_000L, 1_000_000_000L, 4294967295L)) {
+            val value = triangle(k)
+            assertEquals(k, triangleRoot(value))
+            assertEquals(k - 1, triangleRoot(value - 1))
+        }
+        val index = triangleRoot(100_000_000_000_000L)
+        assertTrue(triangle(index) <= 100_000_000_000_000L)
+        assertTrue(triangle(index + 1) > 100_000_000_000_000L)
+    }
 }

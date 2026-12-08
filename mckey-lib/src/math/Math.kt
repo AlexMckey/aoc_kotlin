@@ -15,6 +15,33 @@ fun binomial(n: Int, k: Int): Long {
     return result
 }
 
+/** k-th triangular number `k * (k + 1) / 2`. The even factor is divided first, so the product fits whenever the result does. */
+fun triangle(k: Long): Long {
+    require(k >= 0L) { "Triangular number is defined for non-negative values, got $k" }
+    return if ((k and 1L) == 0L) Math.multiplyExact(k shr 1, k + 1)
+    else Math.multiplyExact(k, (k ushr 1) + 1L)
+}
+
+/**
+ * Largest `k >= 0` such that [triangle]`(k) <= n`.
+ *
+ * A `Double` square root rounds the wrong way just below large triangular
+ * numbers, so the index is a binary search over values whose triangular number
+ * still fits in a [Long].
+ */
+fun triangleRoot(n: Long): Long {
+    require(n >= 0L) { "Triangular root is defined for non-negative values, got $n" }
+    // T(4294967295) fits in a Long; T(4294967296) does not.
+    val maxK = 4294967295L
+    var lo = 0L
+    var hi = if (n < maxK) n else maxK
+    while (lo != hi) {
+        val mid = lo + (hi - lo) / 2
+        if (triangle(mid + 1) <= n) lo = mid + 1 else hi = mid
+    }
+    return lo
+}
+
 fun Int.wrap(d: Int): Int {
     require(d > 0)
     return (this % d + d) % d

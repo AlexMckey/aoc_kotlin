@@ -13,21 +13,24 @@ import year2026.day05_alt.Day05alt
 import year2026.day06.Day06
 import year2026.day07.Day07
 import year2026.day08.Day08
+import year2026.day09.Day09
 
 abstract class DayOf2026<I>(day: Int, title: String = "", alt: String? = null) :
-    Day<I>(2026, day, title, alt)
+        Day<I>(2026, day, title, alt)
 
-private val allDays = listOf<Day<*>>(
-    Day00,
-    Day01,
-    Day02,
-    Day03, Day03alt,
-    Day05, Day05alt,
-    Day06,
-    Day07,
-    Day08,
-)
+private val allDays =
+        listOf<Day<*>>(
+                Day00,
+                Day01,
+                Day02,
+                Day03,
+                Day03alt,
+                Day05,
+                Day05alt,
+                Day06,
+                Day07,
+                Day08,
+                Day09,
+        )
 
-fun main() = runBlocking {
-    YearRunner.run(2026, allDays)
-}
+fun main() = runBlocking { YearRunner.run(2026, allDays) }

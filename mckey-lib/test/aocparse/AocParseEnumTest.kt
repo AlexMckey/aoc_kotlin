@@ -40,6 +40,14 @@ sealed interface Move {
     data class StepN(val x: Int) : Move
 }
 
+/** The short case succeeds on a prefix of the long case, so declaration order is the try order. */
+sealed interface PrefixCmd {
+    @Fmt("acc = {n} if acc < {bound}")
+    data class When(val n: Int, val bound: Int) : PrefixCmd
+    @Fmt("acc = {n}")
+    data class Run(val n: Int) : PrefixCmd
+}
+
 sealed interface Token {
     @Fmt("mul({x},{y})")
     data class Mul(val x: Int, val y: Int) : Token
@@ -114,6 +122,12 @@ class AocParseEnumTest {
         assertEquals(Cmd.TurnOn(5, 12, 9, 10), "turn on x=5..12, y=9..10".parse<Cmd>())
         val lines = "toggle x=1, y=2\nturn on x=0..1, y=0..1".parse<List<Cmd>>()
         assertEquals(Cmd.Toggle(1, 2), lines.first())
+    }
+
+    @Test
+    fun `sealed longer case wins when the shorter one is a successful prefix`() {
+        assertEquals(PrefixCmd.When(48, 460), "acc = 48 if acc < 460".parse<PrefixCmd>())
+        assertEquals(PrefixCmd.Run(1538), "acc = 1538".parse<PrefixCmd>())
     }
 
     @Test

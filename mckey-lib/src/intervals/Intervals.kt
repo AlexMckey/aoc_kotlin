@@ -88,6 +88,28 @@ class Intervals private constructor(
         if (delta == 0L || isEmpty) this
         else normalize(intervals.map { it.shift(delta) })
 
+    /** Maps every bound `p` to `origin - p`. Components come back in ascending order. */
+    fun reflect(origin: Long): Intervals =
+        if (isEmpty) this else normalize(intervals.map { it.reflect(origin) })
+
+    /** Components restricted to points `< point`. */
+    fun below(point: Long): Intervals = cut { it.below(point) }
+
+    /** Components restricted to points `<= point`. */
+    fun atMost(point: Long): Intervals = cut { it.atMost(point) }
+
+    /** Components restricted to points `>= point`. */
+    fun atLeast(point: Long): Intervals = cut { it.atLeast(point) }
+
+    /** Components restricted to points `> point`. */
+    fun above(point: Long): Intervals = cut { it.above(point) }
+
+    private fun cut(slice: (Interval) -> Interval): Intervals {
+        if (isEmpty) return this
+        val parts = intervals.map(slice).filter { !it.isEmpty }
+        return if (parts.isEmpty()) Empty else Intervals(parts)
+    }
+
     override fun iterator(): Iterator<Interval> = intervals.iterator()
 
     override fun equals(other: Any?): Boolean {

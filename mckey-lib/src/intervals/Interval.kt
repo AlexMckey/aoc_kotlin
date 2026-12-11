@@ -83,6 +83,35 @@ data class Interval(
         if (isEmpty || offset == 0L) this
         else of(Math.addExact(start, offset), Math.addExact(end, offset))
 
+    /** Maps each bound `p` to `origin - p`. The ends swap, so the result stays ascending. */
+    fun reflect(origin: Long): Interval =
+        if (isEmpty) Empty
+        else of(Math.subtractExact(origin, end), Math.subtractExact(origin, start))
+
+    /** Largest sub-interval whose points are `< point`. */
+    fun below(point: Long): Interval {
+        if (isEmpty || start >= point) return Empty
+        return of(start, minOf(end, point - 1L))
+    }
+
+    /** Largest sub-interval whose points are `<= point`. */
+    fun atMost(point: Long): Interval {
+        if (isEmpty || start > point) return Empty
+        return of(start, minOf(end, point))
+    }
+
+    /** Largest sub-interval whose points are `>= point`. */
+    fun atLeast(point: Long): Interval {
+        if (isEmpty || end < point) return Empty
+        return of(maxOf(start, point), end)
+    }
+
+    /** Largest sub-interval whose points are `> point`. */
+    fun above(point: Long): Interval {
+        if (isEmpty || end <= point) return Empty
+        return of(maxOf(start, point + 1L), end)
+    }
+
     fun expand(amount: Long): Interval =
         if (isEmpty) Empty
         else of(Math.subtractExact(start, amount), Math.addExact(end, amount))

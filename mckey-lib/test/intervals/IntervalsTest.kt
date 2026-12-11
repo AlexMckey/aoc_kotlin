@@ -160,6 +160,24 @@ class IntervalsTest {
     }
 
     @Test
+    fun `reflect reverses and merges adjacent images`() {
+        val s = Intervals.fromPairs(1L to 2L, 8L to 9L).reflect(10)
+        assertEquals(listOf(Interval.of(1, 2), Interval.of(8, 9)), s.toList())
+        val adjacent = Intervals.fromPairs(1L to 2L, 3L to 4L).reflect(5)
+        assertEquals(listOf(Interval.of(1, 4)), adjacent.toList())
+    }
+
+    @Test
+    fun `cuts keep each side and drop the other`() {
+        val s = Intervals.fromPairs(1L to 4L, 10L to 12L)
+        assertEquals(listOf(Interval.of(1, 4)), s.below(5).toList())
+        assertEquals(listOf(Interval.of(10, 12)), s.atLeast(5).toList())
+        assertEquals(listOf(Interval.of(1, 4), Interval.of(10, 10)), s.atMost(10).toList())
+        assertEquals(listOf(Interval.of(11, 12)), s.above(10).toList())
+        assertTrue(Intervals.Empty.below(3).isEmpty)
+    }
+
+    @Test
     fun `size overflow on set throws`() {
         assertFailsWith<ArithmeticException> {
             Intervals.of(Interval.of(Long.MIN_VALUE, Long.MAX_VALUE)).size

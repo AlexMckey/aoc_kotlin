@@ -133,4 +133,23 @@ class IntervalTest {
         assertEquals("∅", Interval.Empty.toString())
         assertEquals("[1..5]", Interval.of(1, 5).toString())
     }
+
+    @Test
+    fun `reflect swaps ends around origin`() {
+        assertEquals(Interval.of(4, 7), Interval.of(1, 4).reflect(8))
+        assertEquals(Interval.point(5), Interval.point(5).reflect(10))
+        assertTrue(Interval.Empty.reflect(3).isEmpty)
+    }
+
+    @Test
+    fun `cuts are closed and partition the interval`() {
+        val i = Interval.of(1, 10)
+        assertEquals(Interval.of(1, 4), i.below(5))
+        assertEquals(Interval.of(5, 10), i.atLeast(5))
+        assertEquals(Interval.of(1, 5), i.atMost(5))
+        assertEquals(Interval.of(6, 10), i.above(5))
+        assertTrue(i.below(1).isEmpty)
+        assertTrue(i.above(10).isEmpty)
+        assertTrue(Interval.Empty.below(5).isEmpty)
+    }
 }

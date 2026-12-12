@@ -1,5 +1,6 @@
 package traverse
 
+import common.NeighborsWithLongWeight
 import common.NeighborsWithWeight
 import java.util.PriorityQueue
 
@@ -40,6 +41,36 @@ fun <A> dijkstra(
         }
     }
     return PathResult(null, dist, prev)
+}
+
+/**
+ * Dijkstra with [Long] costs. Same search as [dijkstra], for totals past [Int.MAX_VALUE].
+ * Only distances are kept — there is no path reconstruction.
+ */
+fun <A> dijkstraLong(
+    start: A,
+    neighbors: NeighborsWithLongWeight<A>,
+    isGoal: (A) -> Boolean = { false },
+): LongPathResult<A> {
+    val dist = HashMap<A, Long>()
+    data class Node(val a: A, val d: Long)
+    val pq = PriorityQueue(compareBy(Node::d))
+    dist[start] = 0L
+    pq.add(Node(start, 0L))
+    while (pq.isNotEmpty()) {
+        val (u, du) = pq.poll()
+        if (du != dist[u]) continue
+        if (isGoal(u)) return LongPathResult(u, dist)
+        for ((v, w) in neighbors(u)) {
+            require(w >= 0L) { "Dijkstra requires non-negative weights, got $w" }
+            val nd = du + w
+            if (nd < (dist[v] ?: Long.MAX_VALUE)) {
+                dist[v] = nd
+                pq.add(Node(v, nd))
+            }
+        }
+    }
+    return LongPathResult(null, dist)
 }
 
 /**

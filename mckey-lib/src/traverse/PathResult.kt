@@ -1,6 +1,19 @@
 package traverse
 
 /**
+ * Distances from a [dijkstraLong] search. [goal] is set when the search stopped on a match.
+ * [dist] holds every node dequeued before that, including [goal].
+ */
+data class LongPathResult<A>(
+    val goal: A? = null,
+    val dist: Map<A, Long>,
+) {
+    val found: Boolean get() = goal != null
+
+    fun distanceTo(node: A): Long? = dist[node]
+}
+
+/**
  * Result of a graph traversal / path search over nodes of type [A].
  *
  * @param goal first node that satisfied [isGoal], or null if none / full flood

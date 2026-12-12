@@ -13,6 +13,7 @@ Uses `common.Neighbors` / `NeighborsWithWeight`.
 | `countShortestPaths` | Bfs.kt | number of distinct shortest unweighted paths |
 | `allShortestPaths` | Bfs.kt | list of all shortest paths (can explode) |
 | `dijkstra` / `astar` | Dijkstra.kt | non-negative weighted; goal with optional cost |
+| `dijkstraLong` | Dijkstra.kt | same search with `Long` costs (`NeighborsWithLongWeight`) |
 | `components` | Components.kt | connected components |
 | `dfs` | Dfs.kt | discovery order (not shortest) |
 | `findAllSimplePaths` / `To` | Dfs.kt | all simple paths (optional `maxDepth`) |

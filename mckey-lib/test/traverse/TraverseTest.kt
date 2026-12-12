@@ -1,6 +1,7 @@
 package traverse
 
 import common.Neighbors
+import common.NeighborsWithLongWeight
 import common.NeighborsWithWeight
 import pos.PosXY
 import pos.Dirs
@@ -103,6 +104,20 @@ class TraverseTest {
         )
         assertTrue(r.found)
         assertEquals(4, r.distanceTo(end))
+    }
+
+    @Test
+    fun `dijkstraLong keeps costs past Int range`() {
+        val big = Int.MAX_VALUE.toLong() + 10L
+        val n: NeighborsWithLongWeight<String> = {
+            when (it) {
+                "A" -> listOf("B" to big)
+                else -> emptyList()
+            }
+        }
+        val r = dijkstraLong("A", n) { it == "B" }
+        assertEquals(big, r.distanceTo("B"))
+        assertNull(r.distanceTo("C"))
     }
 
     @Test

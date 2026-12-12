@@ -28,6 +28,12 @@ if not defined KOTLIN_CLI_BOOTSTRAP_CACHE_DIR set KOTLIN_CLI_BOOTSTRAP_CACHE_DIR
 @rem remove trailing \ if present
 if [%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~-1%] EQU [\] set KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~0,-1%
 
+@rem JDK 25 in the default shared cache (%LOCALAPPDATA%\JetBrains\Kotlin\extract.cache)
+@rem was left half-deleted and is locked by the Kotlin language server, so provisioning fails
+@rem with "Failed to delete one or more files". Keep this wrapper's downloads elsewhere.
+if not defined KOTLIN_SHARED_CACHE_DIR set KOTLIN_SHARED_CACHE_DIR=%LOCALAPPDATA%\JetBrains\Kotlin\shared-0.14.1
+if [%KOTLIN_SHARED_CACHE_DIR:~-1%] EQU [\] set KOTLIN_SHARED_CACHE_DIR=%KOTLIN_SHARED_CACHE_DIR:~0,-1%
+
 goto :after_function_declarations
 
 REM ********** Download and extract any zip or .tar.gz archive **********
